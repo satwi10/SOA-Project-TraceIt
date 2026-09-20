@@ -1,0 +1,63 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "1. Eureka Server (8761)",
+      "request": "launch",
+      "mainClass": "com.traceit.eureka_server.EurekaServerApplication",
+      "projectName": "eureka-server"
+    },
+    {
+      "type": "java",
+      "name": "2. Auth Service (8081)",
+      "request": "launch",
+      "mainClass": "com.traceit.auth_service.AuthServiceApplication",
+      "projectName": "auth-service",
+      "env": {
+        "JWT_SECRET": "${env:JWT_SECRET:your_secure_256bit_secret_key_here_for_jwt_validation_must_be_long_enough}",
+        "DB_PASSWORD": "${env:DB_PASSWORD:your_postgres_password}"
+      }
+    },
+    {
+      "type": "java",
+      "name": "3. Shipment Service (8082)",
+      "request": "launch",
+      "mainClass": "com.traceit.shipment_service.ShipmentServiceApplication",
+      "projectName": "shipment-service",
+      "env": {
+        "DB_PASSWORD": "${env:DB_PASSWORD:your_postgres_password}"
+      }
+    },
+    {
+      "type": "java",
+      "name": "4. Tracking Service (8083)",
+      "request": "launch",
+      "mainClass": "com.traceit.tracking_service.TrackingServiceApplication",
+      "projectName": "tracking-service",
+      "env": {
+        "DB_PASSWORD": "${env:DB_PASSWORD:your_postgres_password}"
+      }
+    },
+    {
+      "type": "java",
+      "name": "5. Notification Service (8084)",
+      "request": "launch",
+      "mainClass": "com.traceit.notification_service.NotificationServiceApplication",
+      "projectName": "notification-service",
+      "env": {
+        "DB_PASSWORD": "${env:DB_PASSWORD:your_postgres_password}"
+      }
+    },
+    {
+      "type": "java",
+      "name": "6. API Gateway (8080)",
+      "request": "launch",
+      "mainClass": "com.traceit.api_gateway.ApiGatewayApplication",
+      "projectName": "api-gateway",
+      "env": {
+        "JWT_SECRET": "${env:JWT_SECRET:your_secure_256bit_secret_key_here_for_jwt_validation_must_be_long_enough}"
+      }
+    }
+  ]
+}

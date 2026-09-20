@@ -1,0 +1,82 @@
+# TraceIt Logistics — Service-Oriented Microservices Platform
+
+TraceIt Logistics is a high-availability, Service-Oriented Architecture (SOA) platform for real-time logistics shipment tracking and courier telemetry management. It coordinates multi-stage package lifecycles, route tracking, courier dispatching, and customer notifications across independent, resilient microservices.
+
+---
+
+## 🏛️ System Architecture & Services
+
+The platform follows a database-per-service pattern fronted by an intelligent API Gateway, with synchronous inter-service communication over Spring Cloud OpenFeign and Eureka Service Discovery.
+
+```
+                         +-----------------------------------+
+                         |    React 19 + Vite Frontend       |
+                         +-----------------+-----------------+
+                                           | HTTPS / JWT
+                                           v
+                         +-----------------------------------+
+                         |      API Gateway (Port 8080)      |
+                         |  - Global JWT Validation Filter   |
+                         |  - Client-side Load Balancing     |
+                         |  - Rate Limiting (Token Bucket)   |
+                         +--+--------+---------+----------+--+
+                            |        |         |          |
+            +---------------+        |         |          +---------------+
+            v                        v         v                          v
+    +---------------+    +---------------+ +---------------+      +---------------+
+    |  Auth Service |    |Shipment Serv. | |Tracking Serv. |      | Notification  |
+    |  (Port 8081)  |    |  (Port 8082)  | |  (Port 8083)  |      |  (Port 8084)  |
+    |  [auth_db]    |    | [shipment_db] | | [tracking_db] |      |[notification_db|
+    +---------------+    +-------+-------+ +-------+-------+      +-------+-------+
+                                 |  OpenFeign      |  OpenFeign           ^
+                                 +---------------->+----------------------+
+                                  (Init Tracking)    (Status/Location Alert)
+```
+
+For detailed architectural specifications and design diagrams:
+- 📖 [Architecture & Requirements Specification](docs/REQUIREMENTS.md)
+- 📊 [Mermaid Architecture & Sequence Diagrams](docs/DIAGRAMS.md)
+- ⚙️ [Developer Execution & Run Guide](docs/RUN_GUIDE.md)
+
+---
+
+## 🛠️ Technology Stack
+
+- **Backend Microservices:** Java 25 / 17, Spring Boot 3.4.x, Spring Cloud 2024.x (Netflix Eureka, Spring Cloud Gateway, OpenFeign, LoadBalancer, Resilience4j Circuit Breaker)
+- **Security:** Spring Security 6, JWT (HS256) with role-based access control (`ROLE_CUSTOMER`, `ROLE_COURIER`, `ROLE_ADMIN`)
+- **Database & Persistence:** PostgreSQL 17 (Database-per-service with independent schemas: `auth_db`, `shipment_db`, `tracking_db`, `notification_db`), Spring Data JPA / Hibernate
+- **Frontend Dashboard:** React 19, Vite, Leaflet OpenStreetMap, Tailwind CSS, Lucide Icons, Axios
+- **Containerization & Orchestration:** Docker & Docker Compose
+
+---
+
+## 🚀 How to Run the Platform
+
+### Option 1: Full Stack via Docker Compose (Recommended)
+```bash
+# 1. Create .env from template
+cp .env.example .env
+
+# 2. Build and start all backend services & database
+docker compose up --build -d
+
+# 3. Start Frontend Dashboard
+cd frontend
+npm install
+npm run dev
+```
+- Frontend UI: `http://localhost:5173`
+- API Gateway: `http://localhost:8080`
+- Eureka Discovery Dashboard: `http://localhost:8761`
+
+### Option 2: Running via IDE (VS Code / Spring Tool Suite)
+For step-by-step local execution instructions and launch configurations, consult the [Run Guide](docs/RUN_GUIDE.md).
+
+---
+
+## 🧪 Seeding Demo Data
+
+To populate sample users, active route shipments, waybills, and notification histories for live evaluation:
+```bash
+node scripts/seed_demo_data.js
+```
