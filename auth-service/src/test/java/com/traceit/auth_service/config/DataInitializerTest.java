@@ -14,7 +14,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.Collections;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -49,10 +49,10 @@ public class DataInitializerTest {
         verify(userRepository, times(1)).save(captor.capture());
 
         User saved = captor.getValue();
-        assertEquals("admin", saved.getUsername());
-        assertEquals("admin@traceit.com", saved.getEmail());
-        assertEquals("hashedAdminPass", saved.getPasswordHash());
-        assertEquals("ROLE_ADMIN", saved.getRole());
+        assertThat(saved.getUsername()).isEqualTo("admin");
+        assertThat(saved.getEmail()).isEqualTo("admin@traceit.com");
+        assertThat(saved.getPasswordHash()).isEqualTo("hashedAdminPass");
+        assertThat(saved.getRole()).isEqualTo("ROLE_ADMIN");
     }
 
     @Test

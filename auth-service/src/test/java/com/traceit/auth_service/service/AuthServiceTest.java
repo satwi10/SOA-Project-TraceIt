@@ -14,7 +14,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -55,11 +56,11 @@ public class AuthServiceTest {
 
         User result = authService.register(req);
 
-        assertNotNull(result);
-        assertEquals(1L, result.getId());
-        assertEquals("testuser", result.getUsername());
-        assertEquals("hashedPass", result.getPasswordHash());
-        assertEquals("ROLE_CUSTOMER", result.getRole());
+        assertThat(result).isNotNull();
+        assertThat(result.getId()).isEqualTo(1L);
+        assertThat(result.getUsername()).isEqualTo("testuser");
+        assertThat(result.getPasswordHash()).isEqualTo("hashedPass");
+        assertThat(result.getRole()).isEqualTo("ROLE_CUSTOMER");
     }
 
     @Test
@@ -81,10 +82,10 @@ public class AuthServiceTest {
 
         User result = authService.register(req);
 
-        assertNotNull(result);
-        assertEquals(2L, result.getId());
-        assertEquals("custuser", result.getUsername());
-        assertEquals("ROLE_CUSTOMER", result.getRole());
+        assertThat(result).isNotNull();
+        assertThat(result.getId()).isEqualTo(2L);
+        assertThat(result.getUsername()).isEqualTo("custuser");
+        assertThat(result.getRole()).isEqualTo("ROLE_CUSTOMER");
     }
 
     @Test
@@ -106,10 +107,10 @@ public class AuthServiceTest {
 
         User result = authService.register(req);
 
-        assertNotNull(result);
-        assertEquals(3L, result.getId());
-        assertEquals("courieruser", result.getUsername());
-        assertEquals("ROLE_COURIER", result.getRole());
+        assertThat(result).isNotNull();
+        assertThat(result.getId()).isEqualTo(3L);
+        assertThat(result.getUsername()).isEqualTo("courieruser");
+        assertThat(result.getRole()).isEqualTo("ROLE_COURIER");
     }
 
     @Test
@@ -123,8 +124,9 @@ public class AuthServiceTest {
         when(userRepository.findByUsername("hackeradmin")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("hacker@example.com")).thenReturn(Optional.empty());
 
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> authService.register(req));
-        assertTrue(ex.getMessage().contains("Only CUSTOMER or COURIER may be selected"));
+        assertThatThrownBy(() -> authService.register(req))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Only CUSTOMER or COURIER may be selected");
         verify(userRepository, never()).save(any(User.class));
     }
 
@@ -139,8 +141,9 @@ public class AuthServiceTest {
         when(userRepository.findByUsername("hackeradmin2")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("hacker2@example.com")).thenReturn(Optional.empty());
 
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> authService.register(req));
-        assertTrue(ex.getMessage().contains("Only CUSTOMER or COURIER may be selected"));
+        assertThatThrownBy(() -> authService.register(req))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Only CUSTOMER or COURIER may be selected");
         verify(userRepository, never()).save(any(User.class));
     }
 
@@ -151,7 +154,8 @@ public class AuthServiceTest {
         
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(new User()));
 
-        assertThrows(RuntimeException.class, () -> authService.register(req));
+        assertThatThrownBy(() -> authService.register(req))
+                .isInstanceOf(RuntimeException.class);
     }
 
     @Test
@@ -169,7 +173,7 @@ public class AuthServiceTest {
 
         String token = authService.login(req);
 
-        assertEquals("mocked-jwt-token", token);
+        assertThat(token).isEqualTo("mocked-jwt-token");
     }
 
     @Test
@@ -183,6 +187,7 @@ public class AuthServiceTest {
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrongpassword", "hashedPass")).thenReturn(false);
 
-        assertThrows(RuntimeException.class, () -> authService.login(req));
+        assertThatThrownBy(() -> authService.login(req))
+                .isInstanceOf(RuntimeException.class);
     }
 }

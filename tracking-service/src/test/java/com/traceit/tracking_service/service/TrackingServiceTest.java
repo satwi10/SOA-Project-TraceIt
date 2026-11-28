@@ -25,7 +25,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -65,13 +66,13 @@ public class TrackingServiceTest {
 
         TrackingResponse response = trackingService.initTracking(req);
 
-        assertNotNull(response);
-        assertEquals(1L, response.getId());
-        assertEquals("SWIFT-1234", response.getTrackingNumber());
-        assertEquals("BOOKED", response.getCurrentStatus());
-        assertEquals("Booked", response.getCurrentCheckpoint());
-        assertNotNull(response.getCurrentLatitude());
-        assertNotNull(response.getCurrentLongitude());
+        assertThat(response).isNotNull();
+        assertThat(response.getId()).isEqualTo(1L);
+        assertThat(response.getTrackingNumber()).isEqualTo("SWIFT-1234");
+        assertThat(response.getCurrentStatus()).isEqualTo("BOOKED");
+        assertThat(response.getCurrentCheckpoint()).isEqualTo("Booked");
+        assertThat(response.getCurrentLatitude()).isNotNull();
+        assertThat(response.getCurrentLongitude()).isNotNull();
 
         verify(trackingRepository, times(1)).save(any(Tracking.class));
         verify(trackingHistoryRepository, times(1)).save(any(TrackingHistory.class));
@@ -89,11 +90,11 @@ public class TrackingServiceTest {
 
         TrackingResponse response = trackingService.getTrackingByNumber("SWIFT-1234");
 
-        assertNotNull(response);
-        assertEquals("SWIFT-1234", response.getTrackingNumber());
-        assertEquals("BOOKED", response.getCurrentStatus());
-        assertEquals(1, response.getHistory().size());
-        assertEquals("Booked", response.getHistory().get(0).getCheckpointName());
+        assertThat(response).isNotNull();
+        assertThat(response.getTrackingNumber()).isEqualTo("SWIFT-1234");
+        assertThat(response.getCurrentStatus()).isEqualTo("BOOKED");
+        assertThat(response.getHistory()).hasSize(1);
+        assertThat(response.getHistory().get(0).getCheckpointName()).isEqualTo("Booked");
     }
 
     @Test
@@ -111,29 +112,29 @@ public class TrackingServiceTest {
         simulator.simulateTelemetryUpdates();
 
         // After 1st advancement: from "Booked" -> "Origin Hub" / IN_TRANSIT
-        assertEquals("Origin Hub", tracking.getCurrentCheckpoint());
-        assertEquals("IN_TRANSIT", tracking.getCurrentStatus());
-        assertEquals(new BigDecimal("12.9716"), tracking.getCurrentLatitude());
+        assertThat(tracking.getCurrentCheckpoint()).isEqualTo("Origin Hub");
+        assertThat(tracking.getCurrentStatus()).isEqualTo("IN_TRANSIT");
+        assertThat(tracking.getCurrentLatitude()).isEqualTo(new BigDecimal("12.9716"));
 
         // 2nd advancement: from "Origin Hub" -> "In Transit"
         simulator.simulateTelemetryUpdates();
-        assertEquals("In Transit", tracking.getCurrentCheckpoint());
-        assertEquals("IN_TRANSIT", tracking.getCurrentStatus());
+        assertThat(tracking.getCurrentCheckpoint()).isEqualTo("In Transit");
+        assertThat(tracking.getCurrentStatus()).isEqualTo("IN_TRANSIT");
 
         // 3rd advancement: from "In Transit" -> "Regional Hub"
         simulator.simulateTelemetryUpdates();
-        assertEquals("Regional Hub", tracking.getCurrentCheckpoint());
-        assertEquals("IN_TRANSIT", tracking.getCurrentStatus());
+        assertThat(tracking.getCurrentCheckpoint()).isEqualTo("Regional Hub");
+        assertThat(tracking.getCurrentStatus()).isEqualTo("IN_TRANSIT");
 
         // 4th advancement: from "Regional Hub" -> "Out for Delivery"
         simulator.simulateTelemetryUpdates();
-        assertEquals("Out for Delivery", tracking.getCurrentCheckpoint());
-        assertEquals("OUT_FOR_DELIVERY", tracking.getCurrentStatus());
+        assertThat(tracking.getCurrentCheckpoint()).isEqualTo("Out for Delivery");
+        assertThat(tracking.getCurrentStatus()).isEqualTo("OUT_FOR_DELIVERY");
 
         // 5th advancement: from "Out for Delivery" -> "Delivered"
         simulator.simulateTelemetryUpdates();
-        assertEquals("Delivered", tracking.getCurrentCheckpoint());
-        assertEquals("DELIVERED", tracking.getCurrentStatus());
+        assertThat(tracking.getCurrentCheckpoint()).isEqualTo("Delivered");
+        assertThat(tracking.getCurrentStatus()).isEqualTo("DELIVERED");
 
         // Verify Feign notification client was invoked on each step
         verify(notificationClient, atLeast(5)).sendNotification(any(NotificationTriggerRequest.class));
@@ -145,16 +146,16 @@ public class TrackingServiceTest {
         LocationUpdateRequest req = new LocationUpdateRequest(new BigDecimal("12.5"), new BigDecimal("77.5"), "IN_TRANSIT", "Test Hub");
 
         // 1. Missing role -> 403 Forbidden
-        ResponseStatusException ex1 = assertThrows(ResponseStatusException.class, () -> {
-            controller.updateTracking("SWIFT-1234", req, null);
-        });
-        assertEquals(HttpStatus.FORBIDDEN, ex1.getStatusCode());
+        assertThatThrownBy(() -> controller.updateTracking("SWIFT-1234", req, null))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(e -> ((ResponseStatusException) e).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
 
         // 2. Non-COURIER role (e.g. CUSTOMER) -> 403 Forbidden
-        ResponseStatusException ex2 = assertThrows(ResponseStatusException.class, () -> {
-            controller.updateTracking("SWIFT-1234", req, "CUSTOMER");
-        });
-        assertEquals(HttpStatus.FORBIDDEN, ex2.getStatusCode());
+        assertThatThrownBy(() -> controller.updateTracking("SWIFT-1234", req, "CUSTOMER"))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(e -> ((ResponseStatusException) e).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
 
         // 3. COURIER role -> Allowed
         Tracking tracking = new Tracking(10L, "SWIFT-1234", 5L, new BigDecimal("12.0"), new BigDecimal("77.0"), "BOOKED", "Warehouse");
@@ -166,9 +167,9 @@ public class TrackingServiceTest {
         when(trackingHistoryRepository.findByTrackingIdOrderByRecordedAtAsc(1L)).thenReturn(Collections.emptyList());
 
         ResponseEntity<TrackingResponse> response = controller.updateTracking("SWIFT-1234", req, "COURIER");
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals("IN_TRANSIT", response.getBody().getCurrentStatus());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getCurrentStatus()).isEqualTo("IN_TRANSIT");
 
         verify(notificationClient, times(1)).sendNotification(any(NotificationTriggerRequest.class));
     }
@@ -190,11 +191,11 @@ public class TrackingServiceTest {
         LocationUpdateRequest req = new LocationUpdateRequest(new BigDecimal("13.0"), new BigDecimal("78.0"), "IN_TRANSIT", "En Route");
         TrackingResponse response = trackingService.updateLocationAndStatus("SWIFT-1234", req);
 
-        assertNotNull(response);
-        assertEquals("IN_TRANSIT", response.getCurrentStatus());
-        assertEquals("En Route", response.getCurrentCheckpoint());
-        assertEquals(new BigDecimal("13.0"), response.getCurrentLatitude());
-        assertEquals(new BigDecimal("78.0"), response.getCurrentLongitude());
+        assertThat(response).isNotNull();
+        assertThat(response.getCurrentStatus()).isEqualTo("IN_TRANSIT");
+        assertThat(response.getCurrentCheckpoint()).isEqualTo("En Route");
+        assertThat(response.getCurrentLatitude()).isEqualTo(new BigDecimal("13.0"));
+        assertThat(response.getCurrentLongitude()).isEqualTo(new BigDecimal("78.0"));
 
         verify(trackingRepository, times(1)).save(any(Tracking.class));
         verify(trackingHistoryRepository, times(1)).save(any(TrackingHistory.class));
@@ -210,12 +211,13 @@ public class TrackingServiceTest {
 
         LocationUpdateRequest req = new LocationUpdateRequest(new BigDecimal("13.0"), new BigDecimal("78.0"), "DELIVERED", "Delivered");
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> {
-            trackingService.updateLocationAndStatus("SWIFT-1234", req);
-        });
-
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("already DELIVERED"));
+        assertThatThrownBy(() -> trackingService.updateLocationAndStatus("SWIFT-1234", req))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> {
+                    ResponseStatusException rse = (ResponseStatusException) ex;
+                    assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(rse.getReason()).contains("already DELIVERED");
+                });
         verify(trackingRepository, never()).save(any(Tracking.class));
     }
 }

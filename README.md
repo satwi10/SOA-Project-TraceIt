@@ -100,3 +100,21 @@ node test_e2e.js
 node test_lifecycle.js
 ```
 
+---
+
+## ⚖️ Load Balancing Verification (Scaling `tracking-service`)
+
+To verify client-side load balancing across multiple `tracking-service` instances via the API Gateway (`lb://TRACKING-SERVICE`):
+
+```powershell
+# 1. Scale tracking-service to 2 instances (wait ~20s for Eureka registration)
+docker compose up -d --scale tracking-service=2
+
+# 2. Authenticate and send 10 requests through the API Gateway, inspecting X-Served-By
+$login = Invoke-RestMethod -Uri http://localhost:8080/api/auth/login -Method Post -ContentType "application/json" -Body '{"username":"priya_customer","password":"PriyaDemo@2026"}'
+1..10 | ForEach-Object {
+    $res = Invoke-WebRequest -Uri http://localhost:8080/api/tracking/SWIFT-B91D65F4 -Headers @{Authorization="Bearer $($login.token)"} -UseBasicParsing
+    "Request $_ -> X-Served-By: $($res.Headers['X-Served-By'])"
+}
+```
+

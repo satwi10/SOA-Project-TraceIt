@@ -1,0 +1,214 @@
+{
+  "consumer": {
+    "name": "tracking-service"
+  },
+  "interactions": [
+    {
+      "description": "a valid notification trigger request",
+      "key": "42648b68",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "notification-service is ready to send notifications"
+        }
+      ],
+      "request": {
+        "body": {
+          "content": {
+            "channel": "EMAIL",
+            "checkpointName": "Regional Hub",
+            "customerId": 10,
+            "message": "Your shipment is in transit",
+            "shipmentId": 101,
+            "status": "IN_TRANSIT"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "X-Gateway-Secret": [
+            "traceit-internal-gateway-secret-2026"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.channel": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.checkpointName": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.customerId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.message": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.shipmentId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.status": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "method": "POST",
+        "path": "/api/notifications"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "channel": "EMAIL",
+            "customerId": 10,
+            "id": 1,
+            "message": "Your shipment is in transit",
+            "shipmentId": 101,
+            "status": "SENT"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.customerId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.message": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.shipmentId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            }
+          }
+        },
+        "status": 201
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "an invalid notification request with null shipmentId and invalid channel",
+      "key": "e5c7680c",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "notification-service validates notification requests"
+        }
+      ],
+      "request": {
+        "body": {
+          "content": {
+            "channel": "INVALID_CHANNEL",
+            "checkpointName": null,
+            "customerId": null,
+            "message": null,
+            "shipmentId": null,
+            "status": ""
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "X-Gateway-Secret": [
+            "traceit-internal-gateway-secret-2026"
+          ]
+        },
+        "method": "POST",
+        "path": "/api/notifications"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "error": "Bad Request",
+            "status": 400
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "status": 400
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.6.16"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "notification-service"
+  }
+}

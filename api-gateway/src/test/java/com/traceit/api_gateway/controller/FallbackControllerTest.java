@@ -9,7 +9,7 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class FallbackControllerTest {
 
@@ -25,12 +25,12 @@ public class FallbackControllerTest {
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/shipments").build());
         ResponseEntity<Map<String, Object>> response = fallbackController.shipmentFallback(exchange);
 
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(503, response.getBody().get("status"));
-        assertEquals("Service Unavailable", response.getBody().get("error"));
-        assertTrue(response.getBody().get("message").toString().contains("Shipment Service is temporarily unavailable"));
-        assertEquals("/api/shipments", response.getBody().get("path"));
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().get("status")).isEqualTo(503);
+        assertThat(response.getBody().get("error")).isEqualTo("Service Unavailable");
+        assertThat(response.getBody().get("message").toString()).contains("Shipment Service is temporarily unavailable");
+        assertThat(response.getBody().get("path")).isEqualTo("/api/shipments");
     }
 
     @Test
@@ -38,12 +38,12 @@ public class FallbackControllerTest {
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/tracking/SWIFT-1").build());
         ResponseEntity<Map<String, Object>> response = fallbackController.trackingFallback(exchange);
 
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(503, response.getBody().get("status"));
-        assertEquals("Service Unavailable", response.getBody().get("error"));
-        assertTrue(response.getBody().get("message").toString().contains("Tracking Service is temporarily unavailable"));
-        assertEquals("/api/tracking/SWIFT-1", response.getBody().get("path"));
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().get("status")).isEqualTo(503);
+        assertThat(response.getBody().get("error")).isEqualTo("Service Unavailable");
+        assertThat(response.getBody().get("message").toString()).contains("Tracking Service is temporarily unavailable");
+        assertThat(response.getBody().get("path")).isEqualTo("/api/tracking/SWIFT-1");
     }
 
     @Test
@@ -51,12 +51,12 @@ public class FallbackControllerTest {
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/notifications").build());
         ResponseEntity<Map<String, Object>> response = fallbackController.notificationFallback(exchange);
 
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(503, response.getBody().get("status"));
-        assertEquals("Service Unavailable", response.getBody().get("error"));
-        assertTrue(response.getBody().get("message").toString().contains("Notification Service is temporarily unavailable"));
-        assertEquals("/api/notifications", response.getBody().get("path"));
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().get("status")).isEqualTo(503);
+        assertThat(response.getBody().get("error")).isEqualTo("Service Unavailable");
+        assertThat(response.getBody().get("message").toString()).contains("Notification Service is temporarily unavailable");
+        assertThat(response.getBody().get("path")).isEqualTo("/api/notifications");
     }
 
     @Test
@@ -64,11 +64,11 @@ public class FallbackControllerTest {
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/auth/login").build());
         ResponseEntity<Map<String, Object>> response = fallbackController.authFallback(exchange);
 
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(503, response.getBody().get("status"));
-        assertEquals("Service Unavailable", response.getBody().get("error"));
-        assertTrue(response.getBody().get("message").toString().contains("Authentication Service is temporarily unavailable"));
-        assertEquals("/api/auth/login", response.getBody().get("path"));
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().get("status")).isEqualTo(503);
+        assertThat(response.getBody().get("error")).isEqualTo("Service Unavailable");
+        assertThat(response.getBody().get("message").toString()).contains("Authentication Service is temporarily unavailable");
+        assertThat(response.getBody().get("path")).isEqualTo("/api/auth/login");
     }
 }

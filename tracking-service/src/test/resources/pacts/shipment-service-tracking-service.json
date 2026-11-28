@@ -1,0 +1,222 @@
+{
+  "consumer": {
+    "name": "shipment-service"
+  },
+  "interactions": [
+    {
+      "description": "a valid tracking initialization request",
+      "key": "60ede723",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "tracking-service is ready to initialize tracking"
+        }
+      ],
+      "request": {
+        "body": {
+          "content": {
+            "customerId": 10,
+            "initialLocation": "Bengaluru Hub",
+            "shipmentId": 101,
+            "trackingNumber": "SWIFT-PACT-001"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "X-Gateway-Secret": [
+            "traceit-internal-gateway-secret-2026"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.customerId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.initialLocation": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.shipmentId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.trackingNumber": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "method": "POST",
+        "path": "/api/tracking/init"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "currentCheckpoint": "Bengaluru Hub",
+            "currentStatus": "BOOKED",
+            "customerId": 10,
+            "id": 1,
+            "shipmentId": 101,
+            "trackingNumber": "SWIFT-PACT-001"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.currentCheckpoint": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.customerId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.shipmentId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.trackingNumber": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 201
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "an invalid tracking initialization request with missing shipmentId and blank trackingNumber",
+      "key": "3d6a5bdf",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "tracking-service validates init tracking requests"
+        }
+      ],
+      "request": {
+        "body": {
+          "content": {
+            "customerId": 10,
+            "initialLocation": "Bengaluru Hub",
+            "shipmentId": null,
+            "trackingNumber": ""
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "X-Gateway-Secret": [
+            "traceit-internal-gateway-secret-2026"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.customerId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.initialLocation": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "method": "POST",
+        "path": "/api/tracking/init"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "error": "Bad Request",
+            "status": 400
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "status": 400
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.6.16"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "tracking-service"
+  }
+}

@@ -8,7 +8,7 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -30,15 +30,14 @@ public class CorrelationIdFilterTest {
         when(chain.filter(any(ServerWebExchange.class))).thenAnswer(invocation -> {
             ServerWebExchange ex = invocation.getArgument(0);
             String cid = ex.getRequest().getHeaders().getFirst(CorrelationIdFilter.CORRELATION_ID_HEADER);
-            assertNotNull(cid);
-            assertFalse(cid.isEmpty());
+            assertThat(cid).isNotNull().isNotEmpty();
             return Mono.empty();
         });
 
         filter.filter(exchange, chain).block();
 
         verify(chain, times(1)).filter(any(ServerWebExchange.class));
-        assertNotNull(exchange.getResponse().getHeaders().getFirst(CorrelationIdFilter.CORRELATION_ID_HEADER));
+        assertThat(exchange.getResponse().getHeaders().getFirst(CorrelationIdFilter.CORRELATION_ID_HEADER)).isNotNull();
     }
 
     @Test
@@ -52,13 +51,13 @@ public class CorrelationIdFilterTest {
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(any(ServerWebExchange.class))).thenAnswer(invocation -> {
             ServerWebExchange ex = invocation.getArgument(0);
-            assertEquals(existingCid, ex.getRequest().getHeaders().getFirst(CorrelationIdFilter.CORRELATION_ID_HEADER));
+            assertThat(ex.getRequest().getHeaders().getFirst(CorrelationIdFilter.CORRELATION_ID_HEADER)).isEqualTo(existingCid);
             return Mono.empty();
         });
 
         filter.filter(exchange, chain).block();
 
         verify(chain, times(1)).filter(any(ServerWebExchange.class));
-        assertEquals(existingCid, exchange.getResponse().getHeaders().getFirst(CorrelationIdFilter.CORRELATION_ID_HEADER));
+        assertThat(exchange.getResponse().getHeaders().getFirst(CorrelationIdFilter.CORRELATION_ID_HEADER)).isEqualTo(existingCid);
     }
 }

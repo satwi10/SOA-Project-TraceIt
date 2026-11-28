@@ -16,7 +16,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.Date;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -54,8 +54,8 @@ public class JwtAuthenticationFilterTest {
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(any(ServerWebExchange.class))).thenAnswer(invocation -> {
             ServerWebExchange ex = invocation.getArgument(0);
-            assertEquals("123", ex.getRequest().getHeaders().getFirst("X-User-Id"));
-            assertEquals("ROLE_USER", ex.getRequest().getHeaders().getFirst("X-Role"));
+            assertThat(ex.getRequest().getHeaders().getFirst("X-User-Id")).isEqualTo("123");
+            assertThat(ex.getRequest().getHeaders().getFirst("X-Role")).isEqualTo("ROLE_USER");
             return Mono.empty();
         });
 
@@ -75,7 +75,7 @@ public class JwtAuthenticationFilterTest {
         Mono<Void> result = filter.filter(exchange, chain);
         result.block();
 
-        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         verify(chain, never()).filter(any(ServerWebExchange.class));
     }
 
@@ -94,7 +94,7 @@ public class JwtAuthenticationFilterTest {
         Mono<Void> result = filter.filter(exchange, chain);
         result.block();
 
-        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         verify(chain, never()).filter(any(ServerWebExchange.class));
     }
 
@@ -113,7 +113,7 @@ public class JwtAuthenticationFilterTest {
         Mono<Void> result = filter.filter(exchange, chain);
         result.block();
 
-        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         verify(chain, never()).filter(any(ServerWebExchange.class));
     }
 
@@ -131,7 +131,7 @@ public class JwtAuthenticationFilterTest {
         Mono<Void> result = filter.filter(exchange, chain);
         result.block();
 
-        assertEquals(HttpStatus.FORBIDDEN, exchange.getResponse().getStatusCode());
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         verify(chain, never()).filter(any(ServerWebExchange.class));
     }
 
@@ -165,7 +165,7 @@ public class JwtAuthenticationFilterTest {
         Mono<Void> result = filter.filter(exchange, chain);
         result.block();
 
-        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         verify(chain, never()).filter(any(ServerWebExchange.class));
     }
 
@@ -190,7 +190,85 @@ public class JwtAuthenticationFilterTest {
         Mono<Void> result = filter.filter(exchange, chain);
         result.block();
 
-        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         verify(chain, never()).filter(any(ServerWebExchange.class));
+    }
+
+    @Test
+    void filter_OptionsPreflight_BypassesAuth() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.options("/api/shipments").build());
+        GatewayFilterChain chain = mock(GatewayFilterChain.class);
+        when(chain.filter(any(ServerWebExchange.class))).thenReturn(Mono.empty());
+
+        filter.filter(exchange, chain).block();
+
+        verify(chain, times(1)).filter(any(ServerWebExchange.class));
+    }
+
+    @Test
+    void filter_PublicAuthLoginEndpoint_BypassesAuth() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/auth/login").build());
+        GatewayFilterChain chain = mock(GatewayFilterChain.class);
+        when(chain.filter(any(ServerWebExchange.class))).thenReturn(Mono.empty());
+
+        filter.filter(exchange, chain).block();
+
+        verify(chain, times(1)).filter(any(ServerWebExchange.class));
+    }
+
+    @Test
+    void filter_MalformedAuthHeaderWithoutBearerPrefix_RejectedWith401() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/shipments")
+                        .header(HttpHeaders.AUTHORIZATION, "Basic dXNlcjpwYXNz")
+                        .build());
+        GatewayFilterChain chain = mock(GatewayFilterChain.class);
+
+        filter.filter(exchange, chain).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        verify(chain, never()).filter(any(ServerWebExchange.class));
+    }
+
+    @Test
+    void filter_EmptyBearerToken_RejectedWith401() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/shipments")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer   ")
+                        .build());
+        GatewayFilterChain chain = mock(GatewayFilterChain.class);
+
+        filter.filter(exchange, chain).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        verify(chain, never()).filter(any(ServerWebExchange.class));
+    }
+
+    @Test
+    void filter_NumericUserIdAndNullRoleClaim_InjectsNumericIdAndDefaultRole() {
+        String token = JWT.create()
+                .withClaim("userId", 77L)
+                .withIssuedAt(new Date())
+                .withExpiresAt(new Date(System.currentTimeMillis() + 3600000))
+                .sign(Algorithm.HMAC256(SECRET));
+
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/shipments")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .build());
+        GatewayFilterChain chain = mock(GatewayFilterChain.class);
+        when(chain.filter(any(ServerWebExchange.class))).thenAnswer(invocation -> {
+            ServerWebExchange ex = invocation.getArgument(0);
+            assertThat(ex.getRequest().getHeaders().getFirst("X-User-Id")).isEqualTo("77");
+            assertThat(ex.getRequest().getHeaders().getFirst("X-Role")).isEqualTo("ROLE_USER");
+            return Mono.empty();
+        });
+
+        filter.filter(exchange, chain).block();
+
+        verify(chain, times(1)).filter(any(ServerWebExchange.class));
+        assertThat(filter.getOrder()).isEqualTo(0);
     }
 }

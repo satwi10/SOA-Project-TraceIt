@@ -12,7 +12,7 @@ import reactor.core.publisher.Mono;
 
 import java.net.InetSocketAddress;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -70,7 +70,7 @@ public class TrackingRateLimiterGatewayFilterFactoryTest {
         MockServerWebExchange ex3 = MockServerWebExchange.from(MockServerHttpRequest.get("/api/tracking/SWIFT-3").remoteAddress(remoteAddr).build());
         filter.filter(ex3, chain).block();
 
-        assertEquals(HttpStatus.TOO_MANY_REQUESTS, ex3.getResponse().getStatusCode());
+        assertThat(ex3.getResponse().getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         verify(chain, times(2)).filter(any(ServerWebExchange.class));
     }
 }

@@ -13,7 +13,7 @@ import org.mockito.MockitoAnnotations;
 import java.util.Collections;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -42,13 +42,13 @@ public class NotificationServiceTest {
 
         NotificationResponse response = notificationService.sendNotification(request);
 
-        assertNotNull(response);
-        assertEquals(1L, response.getId());
-        assertEquals(101L, response.getShipmentId());
-        assertEquals(202L, response.getCustomerId());
-        assertEquals("Package is on the way", response.getMessage());
-        assertEquals("EMAIL", response.getChannel());
-        assertEquals("SENT", response.getStatus());
+        assertThat(response).isNotNull();
+        assertThat(response.getId()).isEqualTo(1L);
+        assertThat(response.getShipmentId()).isEqualTo(101L);
+        assertThat(response.getCustomerId()).isEqualTo(202L);
+        assertThat(response.getMessage()).isEqualTo("Package is on the way");
+        assertThat(response.getChannel()).isEqualTo("EMAIL");
+        assertThat(response.getStatus()).isEqualTo("SENT");
 
         verify(notificationRepository, times(1)).save(any(Notification.class));
     }
@@ -69,11 +69,11 @@ public class NotificationServiceTest {
 
         NotificationResponse response = notificationService.sendNotification(request);
 
-        assertNotNull(response);
-        assertEquals(2L, response.getId());
-        assertEquals("Your shipment (ID: 101) is now OUT_FOR_DELIVERY at Local Hub.", response.getMessage());
-        assertEquals("EMAIL", response.getChannel());
-        assertEquals("SENT", response.getStatus());
+        assertThat(response).isNotNull();
+        assertThat(response.getId()).isEqualTo(2L);
+        assertThat(response.getMessage()).isEqualTo("Your shipment (ID: 101) is now OUT_FOR_DELIVERY at Local Hub.");
+        assertThat(response.getChannel()).isEqualTo("EMAIL");
+        assertThat(response.getStatus()).isEqualTo("SENT");
 
         verify(notificationRepository, times(1)).save(any(Notification.class));
     }
@@ -87,10 +87,9 @@ public class NotificationServiceTest {
 
         List<NotificationResponse> list = notificationService.getNotificationsByCustomerId(202L);
 
-        assertNotNull(list);
-        assertEquals(1, list.size());
-        assertEquals(101L, list.get(0).getShipmentId());
-        assertEquals(202L, list.get(0).getCustomerId());
+        assertThat(list).isNotNull().hasSize(1);
+        assertThat(list.get(0).getShipmentId()).isEqualTo(101L);
+        assertThat(list.get(0).getCustomerId()).isEqualTo(202L);
     }
 
     @Test
@@ -102,8 +101,7 @@ public class NotificationServiceTest {
 
         List<NotificationResponse> list = notificationService.getNotificationsByShipmentId(101L);
 
-        assertNotNull(list);
-        assertEquals(1, list.size());
-        assertEquals(202L, list.get(0).getCustomerId());
+        assertThat(list).isNotNull().hasSize(1);
+        assertThat(list.get(0).getCustomerId()).isEqualTo(202L);
     }
 }

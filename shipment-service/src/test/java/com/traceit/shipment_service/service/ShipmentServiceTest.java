@@ -5,6 +5,7 @@ import com.traceit.shipment_service.domain.Shipment;
 import com.traceit.shipment_service.dto.BookingRequest;
 import com.traceit.shipment_service.dto.InitTrackingRequest;
 import com.traceit.shipment_service.dto.ShipmentResponse;
+import com.traceit.shipment_service.exception.ResourceNotFoundException;
 import com.traceit.shipment_service.repository.ShipmentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -50,11 +52,11 @@ public class ShipmentServiceTest {
 
         ShipmentResponse response = shipmentService.bookShipment(request, 10L);
 
-        assertNotNull(response);
-        assertEquals(100L, response.getId());
-        assertEquals(10L, response.getCustomerId());
-        assertTrue(response.getTrackingNumber().startsWith("SWIFT-"));
-        assertEquals("BOOKED", response.getStatus());
+        assertThat(response).isNotNull();
+        assertThat(response.getId()).isEqualTo(100L);
+        assertThat(response.getCustomerId()).isEqualTo(10L);
+        assertThat(response.getTrackingNumber()).startsWith("SWIFT-");
+        assertThat(response.getStatus()).isEqualTo("BOOKED");
 
         verify(shipmentRepository, times(1)).save(any(Shipment.class));
         verify(trackingClient, times(1)).initTracking(any(InitTrackingRequest.class));
@@ -73,10 +75,10 @@ public class ShipmentServiceTest {
 
         ShipmentResponse response = shipmentService.bookShipment(request, 10L);
 
-        assertNotNull(response);
-        assertEquals(101L, response.getId());
-        assertEquals(10L, response.getCustomerId());
-        assertEquals("BOOKED", response.getStatus());
+        assertThat(response).isNotNull();
+        assertThat(response.getId()).isEqualTo(101L);
+        assertThat(response.getCustomerId()).isEqualTo(10L);
+        assertThat(response.getStatus()).isEqualTo("BOOKED");
 
         verify(shipmentRepository, times(1)).save(any(Shipment.class));
         verify(trackingClient, times(1)).initTracking(any(InitTrackingRequest.class));
@@ -91,9 +93,9 @@ public class ShipmentServiceTest {
 
         ShipmentResponse response = shipmentService.getShipmentByTrackingNumber("SWIFT-12345678");
 
-        assertNotNull(response);
-        assertEquals("SWIFT-12345678", response.getTrackingNumber());
-        assertEquals(5L, response.getCustomerId());
+        assertThat(response).isNotNull();
+        assertThat(response.getTrackingNumber()).isEqualTo("SWIFT-12345678");
+        assertThat(response.getCustomerId()).isEqualTo(5L);
     }
 
     @Test
@@ -105,8 +107,61 @@ public class ShipmentServiceTest {
 
         List<ShipmentResponse> list = shipmentService.getShipmentsByCustomerId(5L);
 
-        assertNotNull(list);
-        assertEquals(1, list.size());
-        assertEquals("SWIFT-12345678", list.get(0).getTrackingNumber());
+        assertThat(list).isNotNull().hasSize(1);
+        assertThat(list.get(0).getTrackingNumber()).isEqualTo("SWIFT-12345678");
+    }
+
+    @Test
+    void bookShipment_NullAuthenticatedUserId_ThrowsIllegalArgumentException() {
+        BookingRequest request = new BookingRequest(null, "Hub A", "Dest B", "Parcel");
+
+        assertThatThrownBy(() -> shipmentService.bookShipment(request, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Authenticated Customer ID is required");
+        verify(shipmentRepository, never()).save(any(Shipment.class));
+    }
+
+    @Test
+    void getShipmentByTrackingNumber_NotFound_ThrowsResourceNotFoundException() {
+        when(shipmentRepository.findByTrackingNumber("SWIFT-MISSING")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> shipmentService.getShipmentByTrackingNumber("SWIFT-MISSING"))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("SWIFT-MISSING");
+    }
+
+    @Test
+    void getAllShipments_ReturnsAllMappedShipments() {
+        Shipment s1 = new Shipment("SWIFT-111", 1L, "A", "B", "Box 1", "BOOKED");
+        Shipment s2 = new Shipment("SWIFT-222", 2L, "C", "D", "Box 2", "IN_TRANSIT");
+        when(shipmentRepository.findAll()).thenReturn(List.of(s1, s2));
+
+        List<ShipmentResponse> result = shipmentService.getAllShipments();
+
+        assertThat(result).hasSize(2);
+        assertThat(result).extracting(ShipmentResponse::getTrackingNumber)
+                .containsExactly("SWIFT-111", "SWIFT-222");
+    }
+
+    @Test
+    void updateStatus_Success() {
+        Shipment shipment = new Shipment("SWIFT-999", 5L, "A", "B", "Books", "BOOKED");
+        shipment.setId(9L);
+        when(shipmentRepository.findByTrackingNumber("SWIFT-999")).thenReturn(Optional.of(shipment));
+        when(shipmentRepository.save(any(Shipment.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ShipmentResponse updated = shipmentService.updateStatus("SWIFT-999", "DELIVERED");
+
+        assertThat(updated.getStatus()).isEqualTo("DELIVERED");
+        verify(shipmentRepository).save(shipment);
+    }
+
+    @Test
+    void updateStatus_NotFound_ThrowsResourceNotFoundException() {
+        when(shipmentRepository.findByTrackingNumber("SWIFT-NONE")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> shipmentService.updateStatus("SWIFT-NONE", "DELIVERED"))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("SWIFT-NONE");
     }
 }
