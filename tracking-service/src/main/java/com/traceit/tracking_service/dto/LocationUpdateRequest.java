@@ -22,6 +22,11 @@ public class LocationUpdateRequest {
     @Size(max = 255, message = "Checkpoint name cannot exceed 255 characters")
     private String checkpointName;
 
+    private String deliveryOtp;
+
+    @Size(max = 500, message = "POD notes cannot exceed 500 characters")
+    private String podNotes;
+
     public LocationUpdateRequest() {}
 
     public LocationUpdateRequest(BigDecimal latitude, BigDecimal longitude, String status, String checkpointName) {
@@ -42,4 +47,10 @@ public class LocationUpdateRequest {
 
     public String getCheckpointName() { return checkpointName; }
     public void setCheckpointName(String checkpointName) { this.checkpointName = checkpointName; }
+
+    public String getDeliveryOtp() { return deliveryOtp; }
+    public void setDeliveryOtp(String deliveryOtp) { this.deliveryOtp = deliveryOtp; }
+
+    public String getPodNotes() { return podNotes; }
+    public void setPodNotes(String podNotes) { this.podNotes = podNotes; }
 }

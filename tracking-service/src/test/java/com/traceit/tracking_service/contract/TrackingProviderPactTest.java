@@ -7,6 +7,7 @@ import au.com.dius.pact.provider.junitsupport.Provider;
 import au.com.dius.pact.provider.junitsupport.State;
 import au.com.dius.pact.provider.junitsupport.loader.PactFolder;
 import com.traceit.tracking_service.client.NotificationClient;
+import com.traceit.tracking_service.client.ShipmentClient;
 import com.traceit.tracking_service.repository.TrackingRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestTemplate;
@@ -29,6 +30,9 @@ public class TrackingProviderPactTest {
 
     @MockitoBean
     private NotificationClient notificationClient;
+
+    @MockitoBean
+    private ShipmentClient shipmentClient;
 
     @BeforeEach
     void setUp(PactVerificationContext context) {

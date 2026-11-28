@@ -1,6 +1,7 @@
 package com.traceit.tracking_service.service;
 
 import com.traceit.tracking_service.client.NotificationClient;
+import com.traceit.tracking_service.client.ShipmentClient;
 import com.traceit.tracking_service.controller.TrackingController;
 import com.traceit.tracking_service.domain.Tracking;
 import com.traceit.tracking_service.domain.TrackingHistory;
@@ -41,6 +42,9 @@ public class TrackingServiceTest {
     @Mock
     private NotificationClient notificationClient;
 
+    @Mock
+    private ShipmentClient shipmentClient;
+
     @InjectMocks
     private TrackingService trackingService;
 
@@ -48,6 +52,7 @@ public class TrackingServiceTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         when(notificationClient.sendNotification(any())).thenReturn(ResponseEntity.ok().build());
+        when(shipmentClient.verifyDeliveryOtp(any(), any())).thenReturn(ResponseEntity.ok().build());
     }
 
     @Test
@@ -131,13 +136,17 @@ public class TrackingServiceTest {
         assertThat(tracking.getCurrentCheckpoint()).isEqualTo("Out for Delivery");
         assertThat(tracking.getCurrentStatus()).isEqualTo("OUT_FOR_DELIVERY");
 
-        // 5th advancement: from "Out for Delivery" -> "Delivered"
-        simulator.simulateTelemetryUpdates();
+        // 5th advancement: DELIVERED requires OTP when called via manual update; verify direct DELIVERED with OTP works
+        LocationUpdateRequest deliverReq = new LocationUpdateRequest(new BigDecimal("12.9716"), new BigDecimal("77.5946"), "DELIVERED", "Delivered");
+        deliverReq.setDeliveryOtp("1234");
+        deliverReq.setPodNotes("Left at reception");
+        trackingService.updateLocationAndStatus("SWIFT-1234", deliverReq);
         assertThat(tracking.getCurrentCheckpoint()).isEqualTo("Delivered");
         assertThat(tracking.getCurrentStatus()).isEqualTo("DELIVERED");
 
         // Verify Feign notification client was invoked on each step
         verify(notificationClient, atLeast(5)).sendNotification(any(NotificationTriggerRequest.class));
+        verify(shipmentClient, times(1)).verifyDeliveryOtp(eq("SWIFT-1234"), any());
     }
 
     @Test
@@ -219,5 +228,24 @@ public class TrackingServiceTest {
                     assertThat(rse.getReason()).contains("already DELIVERED");
                 });
         verify(trackingRepository, never()).save(any(Tracking.class));
+    }
+
+    @Test
+    void updateLocationAndStatus_DeliveredWithoutOtp_ThrowsBadRequest() {
+        Tracking tracking = new Tracking(10L, "SWIFT-1234", 5L, new BigDecimal("12.0"), new BigDecimal("77.0"), "OUT_FOR_DELIVERY", "Local Hub");
+        tracking.setId(1L);
+        when(trackingRepository.findByTrackingNumber("SWIFT-1234")).thenReturn(Optional.of(tracking));
+
+        LocationUpdateRequest req = new LocationUpdateRequest(new BigDecimal("13.0"), new BigDecimal("78.0"), "DELIVERED", "Doorstep");
+
+        assertThatThrownBy(() -> trackingService.updateLocationAndStatus("SWIFT-1234", req))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> {
+                    ResponseStatusException rse = (ResponseStatusException) ex;
+                    assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(rse.getReason()).contains("delivery OTP is required");
+                });
+        verify(trackingRepository, never()).save(any(Tracking.class));
+        verify(shipmentClient, never()).verifyDeliveryOtp(any(), any());
     }
 }

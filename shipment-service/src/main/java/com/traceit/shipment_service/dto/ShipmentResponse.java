@@ -11,12 +11,19 @@ public class ShipmentResponse {
     private String deliveryAddress;
     private String packageDetails;
     private String status;
+    private String deliveryOtp;
+    private String podNotes;
+    private LocalDateTime deliveredAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
     public ShipmentResponse() {}
 
     public ShipmentResponse(Shipment shipment) {
+        this(shipment, true);
+    }
+
+    public ShipmentResponse(Shipment shipment, boolean includeOtp) {
         this.id = shipment.getId();
         this.trackingNumber = shipment.getTrackingNumber();
         this.customerId = shipment.getCustomerId();
@@ -24,6 +31,9 @@ public class ShipmentResponse {
         this.deliveryAddress = shipment.getDeliveryAddress();
         this.packageDetails = shipment.getPackageDetails();
         this.status = shipment.getStatus();
+        this.deliveryOtp = includeOtp ? shipment.getDeliveryOtp() : null;
+        this.podNotes = shipment.getPodNotes();
+        this.deliveredAt = shipment.getDeliveredAt();
         this.createdAt = shipment.getCreatedAt();
         this.updatedAt = shipment.getUpdatedAt();
     }
@@ -48,6 +58,15 @@ public class ShipmentResponse {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getDeliveryOtp() { return deliveryOtp; }
+    public void setDeliveryOtp(String deliveryOtp) { this.deliveryOtp = deliveryOtp; }
+
+    public String getPodNotes() { return podNotes; }
+    public void setPodNotes(String podNotes) { this.podNotes = podNotes; }
+
+    public LocalDateTime getDeliveredAt() { return deliveredAt; }
+    public void setDeliveredAt(LocalDateTime deliveredAt) { this.deliveredAt = deliveredAt; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

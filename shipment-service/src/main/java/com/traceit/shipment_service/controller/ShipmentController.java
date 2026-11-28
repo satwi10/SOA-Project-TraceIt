@@ -2,6 +2,7 @@ package com.traceit.shipment_service.controller;
 
 import com.traceit.shipment_service.dto.BookingRequest;
 import com.traceit.shipment_service.dto.ShipmentResponse;
+import com.traceit.shipment_service.dto.VerifyOtpRequest;
 import com.traceit.shipment_service.service.ShipmentService;
 import com.traceit.shipment_service.exception.BadRequestException;
 import com.traceit.shipment_service.exception.ForbiddenException;
@@ -45,19 +46,32 @@ public class ShipmentController {
             @RequestHeader(value = "X-User-Id", required = false) String userIdHeader,
             @RequestHeader(value = "X-Role", required = false) String roleHeader
     ) {
-        ShipmentResponse shipment = shipmentService.getShipmentByTrackingNumber(trackingNumber);
+        ShipmentResponse shipment = shipmentService.getShipmentByTrackingNumber(trackingNumber, true);
+        boolean isOwner = false;
         if (userIdHeader != null && !userIdHeader.trim().isEmpty()) {
             try {
                 Long authUserId = Long.parseLong(userIdHeader.trim());
+                isOwner = authUserId.equals(shipment.getCustomerId());
                 boolean isPrivileged = roleHeader != null && (
                         roleHeader.equalsIgnoreCase("ADMIN") || roleHeader.equalsIgnoreCase("ROLE_ADMIN")
                         || roleHeader.equalsIgnoreCase("COURIER") || roleHeader.equalsIgnoreCase("ROLE_COURIER"));
-                if (!isPrivileged && !authUserId.equals(shipment.getCustomerId())) {
+                if (!isPrivileged && !isOwner) {
                     throw new ForbiddenException("Access denied: You cannot view another customer's shipment data.");
                 }
             } catch (NumberFormatException ignored) {}
         }
+        if (!isOwner) {
+            shipment.setDeliveryOtp(null);
+        }
         return ResponseEntity.ok(shipment);
+    }
+
+    @PostMapping("/internal/{trackingNumber}/verify-otp")
+    public ResponseEntity<ShipmentResponse> verifyDeliveryOtp(
+            @PathVariable String trackingNumber,
+            @Valid @RequestBody VerifyOtpRequest request
+    ) {
+        return ResponseEntity.ok(shipmentService.verifyOtpAndMarkDelivered(trackingNumber, request));
     }
 
     @GetMapping("/customer/{customerId}")

@@ -1,15 +1,20 @@
 package com.traceit.tracking_service.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.traceit.tracking_service.client.NotificationClient;
+import com.traceit.tracking_service.client.ShipmentClient;
 import com.traceit.tracking_service.domain.Tracking;
 import com.traceit.tracking_service.domain.TrackingHistory;
 import com.traceit.tracking_service.dto.InitTrackingRequest;
 import com.traceit.tracking_service.dto.LocationUpdateRequest;
 import com.traceit.tracking_service.dto.NotificationTriggerRequest;
 import com.traceit.tracking_service.dto.TrackingResponse;
+import com.traceit.tracking_service.dto.VerifyOtpRequest;
 import com.traceit.tracking_service.repository.TrackingHistoryRepository;
 import com.traceit.tracking_service.repository.TrackingRepository;
 import com.traceit.tracking_service.exception.ResourceNotFoundException;
+import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -28,15 +33,19 @@ public class TrackingService {
     private final TrackingRepository trackingRepository;
     private final TrackingHistoryRepository trackingHistoryRepository;
     private final NotificationClient notificationClient;
+    private final ShipmentClient shipmentClient;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public TrackingService(
             TrackingRepository trackingRepository,
             TrackingHistoryRepository trackingHistoryRepository,
-            NotificationClient notificationClient
+            NotificationClient notificationClient,
+            ShipmentClient shipmentClient
     ) {
         this.trackingRepository = trackingRepository;
         this.trackingHistoryRepository = trackingHistoryRepository;
         this.notificationClient = notificationClient;
+        this.shipmentClient = shipmentClient;
     }
 
     @Transactional
@@ -79,6 +88,27 @@ public class TrackingService {
                     HttpStatus.CONFLICT,
                     "Shipment " + trackingNumber + " is already DELIVERED and cannot receive further telemetry updates."
             );
+        }
+
+        if ("DELIVERED".equalsIgnoreCase(request.getStatus())) {
+            String otp = request.getDeliveryOtp() != null ? request.getDeliveryOtp().trim() : "";
+            if (otp.isEmpty()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "4-digit delivery OTP is required when marking shipment as DELIVERED."
+                );
+            }
+            try {
+                shipmentClient.verifyDeliveryOtp(
+                        trackingNumber,
+                        new VerifyOtpRequest(otp, request.getPodNotes())
+                );
+            } catch (FeignException e) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        extractErrorMessage(e, "Delivery OTP verification failed for shipment " + trackingNumber)
+                );
+            }
         }
 
         if (request.getLatitude() != null) {
@@ -149,5 +179,18 @@ public class TrackingService {
         } catch (Exception e) {
             log.warn("Failed to send notification via Feign to NOTIFICATION-SERVICE: {}", e.getMessage());
         }
+    }
+
+    private String extractErrorMessage(FeignException e, String fallback) {
+        try {
+            String body = e.contentUTF8();
+            if (body != null && !body.isBlank()) {
+                JsonNode node = objectMapper.readTree(body);
+                if (node.has("message") && !node.get("message").asText().isBlank()) {
+                    return node.get("message").asText();
+                }
+            }
+        } catch (Exception ignored) {}
+        return fallback;
     }
 }

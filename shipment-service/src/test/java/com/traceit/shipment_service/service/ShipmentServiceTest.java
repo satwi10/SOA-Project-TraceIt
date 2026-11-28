@@ -5,6 +5,8 @@ import com.traceit.shipment_service.domain.Shipment;
 import com.traceit.shipment_service.dto.BookingRequest;
 import com.traceit.shipment_service.dto.InitTrackingRequest;
 import com.traceit.shipment_service.dto.ShipmentResponse;
+import com.traceit.shipment_service.dto.VerifyOtpRequest;
+import com.traceit.shipment_service.exception.BadRequestException;
 import com.traceit.shipment_service.exception.ResourceNotFoundException;
 import com.traceit.shipment_service.repository.ShipmentRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -163,5 +165,34 @@ public class ShipmentServiceTest {
         assertThatThrownBy(() -> shipmentService.updateStatus("SWIFT-NONE", "DELIVERED"))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("SWIFT-NONE");
+    }
+
+    @Test
+    void verifyOtpAndMarkDelivered_ValidOtp_MarksDeliveredAndSavesPodNotes() {
+        Shipment shipment = new Shipment("SWIFT-OTP-1", 5L, "A", "B", "Books", "OUT_FOR_DELIVERY");
+        shipment.setDeliveryOtp("4829");
+        when(shipmentRepository.findByTrackingNumber("SWIFT-OTP-1")).thenReturn(Optional.of(shipment));
+        when(shipmentRepository.save(any(Shipment.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ShipmentResponse result = shipmentService.verifyOtpAndMarkDelivered(
+                "SWIFT-OTP-1", new VerifyOtpRequest("4829", "Handed to recipient"));
+
+        assertThat(result.getStatus()).isEqualTo("DELIVERED");
+        assertThat(result.getPodNotes()).isEqualTo("Handed to recipient");
+        assertThat(result.getDeliveredAt()).isNotNull();
+        assertThat(result.getDeliveryOtp()).isNull();
+    }
+
+    @Test
+    void verifyOtpAndMarkDelivered_InvalidOtp_ThrowsBadRequest() {
+        Shipment shipment = new Shipment("SWIFT-OTP-2", 5L, "A", "B", "Books", "OUT_FOR_DELIVERY");
+        shipment.setDeliveryOtp("4829");
+        when(shipmentRepository.findByTrackingNumber("SWIFT-OTP-2")).thenReturn(Optional.of(shipment));
+
+        assertThatThrownBy(() -> shipmentService.verifyOtpAndMarkDelivered(
+                "SWIFT-OTP-2", new VerifyOtpRequest("0000", "Wrong")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Invalid 4-digit delivery OTP");
+        verify(shipmentRepository, never()).save(any(Shipment.class));
     }
 }

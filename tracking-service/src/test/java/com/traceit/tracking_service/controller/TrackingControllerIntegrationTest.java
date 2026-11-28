@@ -2,6 +2,7 @@ package com.traceit.tracking_service.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.traceit.tracking_service.client.NotificationClient;
+import com.traceit.tracking_service.client.ShipmentClient;
 import com.traceit.tracking_service.domain.Tracking;
 import com.traceit.tracking_service.dto.InitTrackingRequest;
 import com.traceit.tracking_service.dto.LocationUpdateRequest;
@@ -39,6 +40,9 @@ public class TrackingControllerIntegrationTest {
 
     @MockitoBean
     private NotificationClient notificationClient;
+
+    @MockitoBean
+    private ShipmentClient shipmentClient;
 
     private static final String GATEWAY_SECRET = "traceit-internal-gateway-secret-2026";
 

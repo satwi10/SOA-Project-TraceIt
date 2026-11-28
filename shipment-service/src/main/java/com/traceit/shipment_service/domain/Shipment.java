@@ -29,6 +29,15 @@ public class Shipment {
     @Column(nullable = false)
     private String status; // BOOKED, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, CANCELLED
 
+    @Column(name = "delivery_otp", length = 4)
+    private String deliveryOtp;
+
+    @Column(name = "pod_notes", length = 500)
+    private String podNotes;
+
+    @Column(name = "delivered_at")
+    private LocalDateTime deliveredAt;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -77,4 +86,13 @@ public class Shipment {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public String getDeliveryOtp() { return deliveryOtp; }
+    public void setDeliveryOtp(String deliveryOtp) { this.deliveryOtp = deliveryOtp; }
+
+    public String getPodNotes() { return podNotes; }
+    public void setPodNotes(String podNotes) { this.podNotes = podNotes; }
+
+    public LocalDateTime getDeliveredAt() { return deliveredAt; }
+    public void setDeliveredAt(LocalDateTime deliveredAt) { this.deliveredAt = deliveredAt; }
 }
