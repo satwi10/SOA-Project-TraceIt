@@ -46,8 +46,10 @@ public class TrackingRateLimiterGatewayFilterFactory extends AbstractGatewayFilt
                 response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
                 response.getHeaders().add("Retry-After", "1");
                 
-                String jsonBody = "{\"status\":429,\"error\":\"Too Many Requests\",\"message\":\"Tracking request rate limit exceeded. Max " 
-                        + config.getReplenishRate() + " requests/sec allowed. Please throttle polling interval.\"}";
+                String path = exchange.getRequest().getURI().getPath();
+                String timestamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"));
+                String jsonBody = "{\"timestamp\":\"" + timestamp + "\",\"status\":429,\"error\":\"Too Many Requests\",\"message\":\"Tracking request rate limit exceeded. Max " 
+                        + config.getReplenishRate() + " requests/sec allowed. Please throttle polling interval.\",\"path\":\"" + path + "\"}";
                 byte[] bytes = jsonBody.getBytes(StandardCharsets.UTF_8);
                 DataBuffer buffer = response.bufferFactory().wrap(bytes);
                 return response.writeWith(Mono.just(buffer));

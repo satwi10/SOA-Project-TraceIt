@@ -1,0 +1,30 @@
+{
+  "id": "traceit-local-env",
+  "name": "TraceIt Local Environment",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "customerToken",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "courierToken",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "trackingNumber",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    }
+  ]
+}

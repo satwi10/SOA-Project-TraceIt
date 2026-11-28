@@ -28,6 +28,34 @@ function post(url, data, token = null) {
   });
 }
 
+function patch(url, data, token = null) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const postData = JSON.stringify(data);
+    const headers = {
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(postData)
+    };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    const req = http.request({
+      hostname: u.hostname,
+      port: u.port,
+      path: u.pathname,
+      method: 'PATCH',
+      headers
+    }, (res) => {
+      let body = '';
+      res.on('data', chunk => body += chunk);
+      res.on('end', () => resolve({ status: res.statusCode, data: body }));
+    });
+    req.on('error', reject);
+    req.write(postData);
+    req.end();
+  });
+}
+
 function get(url, token = null) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
@@ -74,15 +102,19 @@ async function run() {
   const customerId = decoded.userId;
 
   console.log('\n================ 2. BOOK SHIPMENT ================');
-  // First verify: direct call to /api/shipments without X-User-Id header rejects with 400 Bad Request
-  const directRejectRes = await post('http://localhost:8082/api/shipments', {
-    pickupAddress: 'Seattle Hub A1',
-    deliveryAddress: 'San Francisco Bay Terminal B',
-    packageDetails: 'Critical Medical Instruments'
-  });
-  console.log('Direct call without X-User-Id rejected status:', directRejectRes.status, directRejectRes.data);
+  // Verify direct call protection: direct call to downstream port rejects with 403 or port closed
+  try {
+    const directRejectRes = await post('http://localhost:8082/api/shipments', {
+      pickupAddress: 'Seattle Hub A1',
+      deliveryAddress: 'San Francisco Bay Terminal B',
+      packageDetails: 'Critical Medical Instruments'
+    });
+    console.log('Direct call rejected status:', directRejectRes.status, directRejectRes.data);
+  } catch (err) {
+    console.log('Direct call protected (port unexposed externally):', err.message);
+  }
 
-  // Authenticated call via Gateway (which automatically injects X-User-Id) - without customerId in body!
+  // Authenticated call via Gateway (which automatically injects X-User-Id)
   const bookRes = await post('http://localhost:8080/api/shipments', {
     pickupAddress: 'Seattle Hub A1',
     deliveryAddress: 'San Francisco Bay Terminal B',
@@ -93,20 +125,58 @@ async function run() {
   const trackingNumber = shipment.trackingNumber;
   console.log('Real SWIFT Tracking Number Generated:', trackingNumber);
 
-  console.log('\n================ 3. LIVE TRACKING TELEMETRY (POLLING) ================');
-  let currentStatus = 'BOOKED';
-  let pollCount = 0;
-  while (currentStatus !== 'DELIVERED' && pollCount < 20) {
-    pollCount++;
-    await sleep(5000); // 5s frontend polling cadence
-    const trackRes = await get(`http://localhost:8080/api/tracking/${trackingNumber}`, token);
-    const tracking = JSON.parse(trackRes.data);
-    currentStatus = tracking.currentStatus;
-    console.log(`[Poll #${pollCount} @ +${pollCount * 5}s] Status: ${tracking.currentStatus} | Checkpoint: ${tracking.currentCheckpoint} | Lat: ${tracking.currentLatitude}, Lon: ${tracking.currentLongitude} | History items: ${tracking.history?.length}`);
-  }
+  console.log('\n================ 3. COURIER TELEMETRY DISPATCH ================');
+  // Login courier
+  const courierLogin = await post('http://localhost:8080/api/auth/login', {
+    username: 'ravi_courier',
+    password: 'RaviDemo@2026'
+  });
+  const courierToken = JSON.parse(courierLogin.data).token;
+  console.log('Courier authenticated successfully.');
 
-  console.log('\n================ 4. NOTIFICATIONS AUDIT ================');
-  // Test /api/notifications/my-notifications via Gateway (which injects X-User-Id)
+  // Step 3a: IN_TRANSIT
+  const transitRes = await patch(`http://localhost:8080/api/tracking/${trackingNumber}/update`, {
+    latitude: 13.0827,
+    longitude: 80.2707,
+    status: 'IN_TRANSIT',
+    checkpointName: 'Interstate Hub Station'
+  }, courierToken);
+  console.log('Courier Update -> IN_TRANSIT Status:', transitRes.status);
+
+  // Step 3b: OUT_FOR_DELIVERY
+  const outRes = await patch(`http://localhost:8080/api/tracking/${trackingNumber}/update`, {
+    latitude: 13.0850,
+    longitude: 80.2750,
+    status: 'OUT_FOR_DELIVERY',
+    checkpointName: 'Local Distribution Center'
+  }, courierToken);
+  console.log('Courier Update -> OUT_FOR_DELIVERY Status:', outRes.status);
+
+  // Step 3c: DELIVERED
+  const deliverRes = await patch(`http://localhost:8080/api/tracking/${trackingNumber}/update`, {
+    latitude: 13.0890,
+    longitude: 80.2800,
+    status: 'DELIVERED',
+    checkpointName: 'Customer Doorstep'
+  }, courierToken);
+  console.log('Courier Update -> DELIVERED Status:', deliverRes.status);
+
+  // Step 3d: 409 Conflict Guard check
+  const conflictRes = await patch(`http://localhost:8080/api/tracking/${trackingNumber}/update`, {
+    latitude: 13.0900,
+    longitude: 80.2810,
+    status: 'IN_TRANSIT',
+    checkpointName: 'Post-Delivery Error'
+  }, courierToken);
+  console.log('409 Conflict Guard Verification Status:', conflictRes.status, conflictRes.data);
+
+  console.log('\n================ 4. CUSTOMER AUDIT & NOTIFICATIONS ================');
+  // Verify final tracking status
+  const finalTrackRes = await get(`http://localhost:8080/api/tracking/${trackingNumber}`, token);
+  const finalTracking = JSON.parse(finalTrackRes.data);
+  console.log(`Final Tracking: Status=${finalTracking.currentStatus} | Checkpoint=${finalTracking.currentCheckpoint} | History Events=${finalTracking.history?.length}`);
+
+  // Test /api/notifications/my-notifications via Gateway
   const notifRes = await get('http://localhost:8080/api/notifications/my-notifications', token);
   const notifs = JSON.parse(notifRes.data);
   console.log(`Retrieved ${notifs.length} notifications for Authenticated User via /my-notifications:`);

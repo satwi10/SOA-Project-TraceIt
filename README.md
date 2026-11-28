@@ -80,3 +80,23 @@ To populate sample users, active route shipments, waybills, and notification his
 ```bash
 node scripts/seed_demo_data.js
 ```
+
+---
+
+## 🚦 Automated Headless API Testing (Postman & Newman)
+
+To run the complete automated API regression test suite against the running stack using Newman:
+```bash
+npx newman run docs/postman/TraceIt_API_Collection.json --environment docs/postman/TraceIt_Local_Environment.json
+```
+
+---
+
+## ⚡ End-to-End Lifecycle & Verification Scripts
+
+To execute the automated end-to-end integration and lifecycle verification suites:
+```bash
+node test_e2e.js
+node test_lifecycle.js
+```
+

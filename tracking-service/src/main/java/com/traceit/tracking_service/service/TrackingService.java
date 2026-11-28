@@ -9,6 +9,7 @@ import com.traceit.tracking_service.dto.NotificationTriggerRequest;
 import com.traceit.tracking_service.dto.TrackingResponse;
 import com.traceit.tracking_service.repository.TrackingHistoryRepository;
 import com.traceit.tracking_service.repository.TrackingRepository;
+import com.traceit.tracking_service.exception.ResourceNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -119,7 +120,7 @@ public class TrackingService {
 
     public TrackingResponse getTrackingByNumber(String trackingNumber) {
         Tracking tracking = trackingRepository.findByTrackingNumber(trackingNumber)
-                .orElseThrow(() -> new RuntimeException("Tracking not found for: " + trackingNumber));
+                .orElseThrow(() -> new ResourceNotFoundException("Tracking record not found for: " + trackingNumber));
 
         List<TrackingHistory> history = trackingHistoryRepository.findByTrackingIdOrderByRecordedAtAsc(tracking.getId());
         return new TrackingResponse(tracking, history);

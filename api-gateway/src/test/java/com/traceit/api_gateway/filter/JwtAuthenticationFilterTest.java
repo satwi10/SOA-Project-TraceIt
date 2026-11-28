@@ -152,4 +152,45 @@ public class JwtAuthenticationFilterTest {
 
         verify(chain, times(1)).filter(any(ServerWebExchange.class));
     }
+
+    @Test
+    void filter_MalformedToken_RejectedWith401() {
+        MockServerHttpRequest request = MockServerHttpRequest.get("/api/tracking/SWIFT-1234")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer totally-invalid-jwt-token-structure")
+                .build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        GatewayFilterChain chain = mock(GatewayFilterChain.class);
+
+        Mono<Void> result = filter.filter(exchange, chain);
+        result.block();
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        verify(chain, never()).filter(any(ServerWebExchange.class));
+    }
+
+    @Test
+    void filter_BadSignatureToken_RejectedWith401() {
+        // Token signed with a different secret
+        Algorithm wrongAlgorithm = Algorithm.HMAC256("different-secret-key-that-does-not-match-gateway-secret");
+        String badSigToken = JWT.create()
+                .withClaim("userId", "123")
+                .withClaim("username", "attacker")
+                .withClaim("role", "ROLE_ADMIN")
+                .withExpiresAt(new Date(System.currentTimeMillis() + 3600000))
+                .sign(wrongAlgorithm);
+
+        MockServerHttpRequest request = MockServerHttpRequest.get("/api/tracking/SWIFT-1234")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + badSigToken)
+                .build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        GatewayFilterChain chain = mock(GatewayFilterChain.class);
+
+        Mono<Void> result = filter.filter(exchange, chain);
+        result.block();
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        verify(chain, never()).filter(any(ServerWebExchange.class));
+    }
 }

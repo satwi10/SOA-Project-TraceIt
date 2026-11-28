@@ -1,0 +1,386 @@
+{
+  "info": {
+    "name": "TraceIt Logistics API Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Customer Registration",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 or 409 (already registered)', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 409]);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"postman_customer\",\n  \"email\": \"postman_cust@example.com\",\n  \"password\": \"Password123\",\n  \"role\": \"CUSTOMER\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/register",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "auth", "register"]
+        }
+      }
+    },
+    {
+      "name": "2. Customer Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test('Token present in response', function () {",
+              "    pm.expect(jsonData.token).to.not.be.empty;",
+              "});",
+              "pm.environment.set('customerToken', jsonData.token);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"postman_customer\",\n  \"password\": \"Password123\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "3. Courier Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.environment.set('courierToken', jsonData.token);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"ravi_courier\",\n  \"password\": \"RaviDemo@2026\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "4. Book Shipment",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201 Created', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.expect(jsonData.trackingNumber).to.not.be.empty;",
+              "pm.environment.set('trackingNumber', jsonData.trackingNumber);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pickupAddress\": \"Warehouse A, Industrial Zone\",\n  \"deliveryAddress\": \"123 Consumer Lane, Downtown\",\n  \"packageDetails\": \"Fragile Electronics - 2kg\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/shipments",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "shipments"]
+        }
+      }
+    },
+    {
+      "name": "5. Get Shipment By Tracking Number",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.expect(jsonData.trackingNumber).to.eql(pm.environment.get('trackingNumber'));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/shipments/{{trackingNumber}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "shipments", "{{trackingNumber}}"]
+        }
+      }
+    },
+    {
+      "name": "6. Customer View My Shipments",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/shipments/my-shipments",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "shipments", "my-shipments"]
+        }
+      }
+    },
+    {
+      "name": "7. Get Tracking Status",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.expect(jsonData.currentStatus).to.be.oneOf(['BOOKED', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED']);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/tracking/{{trackingNumber}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "tracking", "{{trackingNumber}}"]
+        }
+      }
+    },
+    {
+      "name": "8. Courier Update Tracking Location",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.expect(jsonData.currentStatus).to.eql('IN_TRANSIT');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{courierToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"latitude\": 13.0827,\n  \"longitude\": 80.2707,\n  \"status\": \"IN_TRANSIT\",\n  \"checkpointName\": \"Highway Toll Plaza\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/tracking/{{trackingNumber}}/update",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "tracking", "{{trackingNumber}}", "update"]
+        }
+      }
+    },
+    {
+      "name": "9. Courier Mark Delivered",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.expect(jsonData.currentStatus).to.eql('DELIVERED');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{courierToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"latitude\": 13.0850,\n  \"longitude\": 80.2750,\n  \"status\": \"DELIVERED\",\n  \"checkpointName\": \"Customer Doorstep\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/tracking/{{trackingNumber}}/update",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "tracking", "{{trackingNumber}}", "update"]
+        }
+      }
+    },
+    {
+      "name": "10. 409 Conflict Guard - Further Update After Delivered Rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 409 Conflict', function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.expect(jsonData.error).to.eql('Conflict');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{courierToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"latitude\": 13.0900,\n  \"longitude\": 80.2800,\n  \"status\": \"IN_TRANSIT\",\n  \"checkpointName\": \"Ghost Checkpoint\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/tracking/{{trackingNumber}}/update",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "tracking", "{{trackingNumber}}", "update"]
+        }
+      }
+    },
+    {
+      "name": "11. Get Customer Notifications",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.expect(jsonData).to.be.an('array');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/notifications/my-notifications",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "notifications", "my-notifications"]
+        }
+      }
+    },
+    {
+      "name": "12. Unauthorized Access Guard - Missing JWT",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 401 Unauthorized', function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.expect(jsonData.status).to.eql(401);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/shipments/my-shipments",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "shipments", "my-shipments"]
+        }
+      }
+    }
+  ]
+}

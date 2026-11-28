@@ -2,6 +2,10 @@ package com.traceit.api_gateway.filter;
 
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.exceptions.AlgorithmMismatchException;
+import com.auth0.jwt.exceptions.JWTDecodeException;
+import com.auth0.jwt.exceptions.JWTVerificationException;
+import com.auth0.jwt.exceptions.SignatureVerificationException;
 import com.auth0.jwt.exceptions.TokenExpiredException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.auth0.jwt.interfaces.JWTVerifier;
@@ -21,6 +25,8 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 @Component
 public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
@@ -43,11 +49,19 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         }
 
         String authHeader = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            return onError(exchange, HttpStatus.UNAUTHORIZED, "Missing or malformed Authorization header.");
+        if (authHeader == null || authHeader.trim().isEmpty()) {
+            return onError(exchange, HttpStatus.UNAUTHORIZED, "Missing authorization token.");
         }
 
-        String token = authHeader.substring(7);
+        if (!authHeader.startsWith("Bearer ")) {
+            return onError(exchange, HttpStatus.UNAUTHORIZED, "Malformed authorization header. Expected 'Bearer <token>'.");
+        }
+
+        String token = authHeader.substring(7).trim();
+        if (token.isEmpty()) {
+            return onError(exchange, HttpStatus.UNAUTHORIZED, "Malformed authorization token: token cannot be empty.");
+        }
+
         try {
             Algorithm algorithm = Algorithm.HMAC256(secret);
             JWTVerifier verifier = JWT.require(algorithm).build();
@@ -78,9 +92,15 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange.mutate().request(request).build());
 
         } catch (TokenExpiredException e) {
-            return onError(exchange, HttpStatus.UNAUTHORIZED, "Your session expired — please log in again.");
-        } catch (Exception e) {
+            return onError(exchange, HttpStatus.UNAUTHORIZED, "Token has expired: your session has expired, please log in again.");
+        } catch (SignatureVerificationException e) {
+            return onError(exchange, HttpStatus.UNAUTHORIZED, "Invalid token signature: token authenticity cannot be verified.");
+        } catch (JWTDecodeException | AlgorithmMismatchException e) {
+            return onError(exchange, HttpStatus.UNAUTHORIZED, "Malformed token structure: token format is invalid.");
+        } catch (JWTVerificationException e) {
             return onError(exchange, HttpStatus.UNAUTHORIZED, "Invalid authentication token: " + e.getMessage());
+        } catch (Exception e) {
+            return onError(exchange, HttpStatus.UNAUTHORIZED, "Authentication failure: " + e.getMessage());
         }
     }
 
@@ -95,7 +115,16 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         ServerHttpResponse response = exchange.getResponse();
         response.setStatusCode(status);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-        String jsonBody = "{\"status\":" + status.value() + ",\"error\":\"" + status.getReasonPhrase() + "\",\"message\":\"" + message + "\"}";
+        String path = exchange.getRequest().getURI().getPath();
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"));
+        String jsonBody = String.format(
+                "{\"timestamp\":\"%s\",\"status\":%d,\"error\":\"%s\",\"message\":\"%s\",\"path\":\"%s\"}",
+                timestamp,
+                status.value(),
+                status.getReasonPhrase(),
+                message.replace("\"", "\\\""),
+                path
+        );
         byte[] bytes = jsonBody.getBytes(StandardCharsets.UTF_8);
         DataBuffer buffer = response.bufferFactory().wrap(bytes);
         return response.writeWith(Mono.just(buffer));

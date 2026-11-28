@@ -1,11 +1,27 @@
 package com.traceit.notification_service.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
 public class NotificationRequest {
+    @NotNull(message = "Shipment ID is required")
     private Long shipmentId;
+
+    @NotNull(message = "Customer ID is required")
     private Long customerId;
+
+    @NotBlank(message = "Status is required")
+    @Pattern(regexp = "^(?i)(BOOKED|IN_TRANSIT|OUT_FOR_DELIVERY|DELIVERED)?$", message = "Status must be one of: BOOKED, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED")
     private String status;
+
+    @Size(max = 255, message = "Checkpoint name cannot exceed 255 characters")
     private String checkpointName;
+
     private String message;
+
+    @Pattern(regexp = "^(?i)(EMAIL|SMS|PUSH)?$", message = "Channel must be EMAIL, SMS, or PUSH")
     private String channel; // EMAIL, SMS, PUSH
 
     public NotificationRequest() {}

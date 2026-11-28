@@ -27,6 +27,9 @@ spring:
             exposedHeaders:
               - "X-Correlation-Id"
               - "Authorization"
+      httpclient:
+        connect-timeout: 3000
+        response-timeout: 5s
       server:
         webflux:
           discovery:
@@ -38,10 +41,20 @@ spring:
               uri: lb://AUTH-SERVICE
               predicates:
                 - Path=/api/auth/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: authCircuitBreaker
+                    fallbackUri: forward:/fallback/auth
             - id: shipment-service
               uri: lb://SHIPMENT-SERVICE
               predicates:
                 - Path=/api/shipments/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: shipmentCircuitBreaker
+                    fallbackUri: forward:/fallback/shipments
             - id: tracking-service
               uri: lb://TRACKING-SERVICE
               predicates:
@@ -51,10 +64,19 @@ spring:
                   args:
                     replenishRate: 15
                     burstCapacity: 25
+                - name: CircuitBreaker
+                  args:
+                    name: trackingCircuitBreaker
+                    fallbackUri: forward:/fallback/tracking
             - id: notification-service
               uri: lb://NOTIFICATION-SERVICE
               predicates:
                 - Path=/api/notifications/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: notificationCircuitBreaker
+                    fallbackUri: forward:/fallback/notifications
 eureka:
   instance:
     prefer-ip-address: true
@@ -65,6 +87,10 @@ eureka:
 
 jwt:
   secret: ${JWT_SECRET}
+
+gateway:
+  internal:
+    secret: ${GATEWAY_INTERNAL_SECRET:traceit-internal-gateway-secret-2026}
 
 management:
   endpoints:
@@ -78,5 +104,29 @@ management:
 logging:
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} [CID:%X{X-Correlation-Id}] - %msg%n"
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10000ms
+        permittedNumberOfCallsInHalfOpenState: 3
+    instances:
+      authCircuitBreaker:
+        baseConfig: default
+      shipmentCircuitBreaker:
+        baseConfig: default
+      trackingCircuitBreaker:
+        baseConfig: default
+      notificationCircuitBreaker:
+        baseConfig: default
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 5s
+
 
 

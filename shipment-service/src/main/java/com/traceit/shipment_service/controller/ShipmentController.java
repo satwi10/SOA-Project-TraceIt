@@ -3,6 +3,9 @@ package com.traceit.shipment_service.controller;
 import com.traceit.shipment_service.dto.BookingRequest;
 import com.traceit.shipment_service.dto.ShipmentResponse;
 import com.traceit.shipment_service.service.ShipmentService;
+import com.traceit.shipment_service.exception.BadRequestException;
+import com.traceit.shipment_service.exception.ForbiddenException;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,29 +23,60 @@ public class ShipmentController {
     }
 
     @PostMapping
-    public ResponseEntity<?> bookShipment(
-            @RequestBody BookingRequest request,
+    public ResponseEntity<ShipmentResponse> bookShipment(
+            @Valid @RequestBody BookingRequest request,
             @RequestHeader(value = "X-User-Id", required = false) String userIdHeader
     ) {
         if (userIdHeader == null || userIdHeader.trim().isEmpty()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Missing required X-User-Id header");
+            throw new BadRequestException("Missing required X-User-Id header");
         }
         try {
             Long userId = Long.parseLong(userIdHeader.trim());
             ShipmentResponse response = shipmentService.bookShipment(request, userId);
             return new ResponseEntity<>(response, HttpStatus.CREATED);
         } catch (NumberFormatException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Invalid X-User-Id format");
+            throw new BadRequestException("Invalid X-User-Id format");
         }
     }
 
     @GetMapping("/{trackingNumber}")
-    public ResponseEntity<ShipmentResponse> getShipment(@PathVariable String trackingNumber) {
-        return ResponseEntity.ok(shipmentService.getShipmentByTrackingNumber(trackingNumber));
+    public ResponseEntity<ShipmentResponse> getShipment(
+            @PathVariable String trackingNumber,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdHeader,
+            @RequestHeader(value = "X-Role", required = false) String roleHeader
+    ) {
+        ShipmentResponse shipment = shipmentService.getShipmentByTrackingNumber(trackingNumber);
+        if (userIdHeader != null && !userIdHeader.trim().isEmpty()) {
+            try {
+                Long authUserId = Long.parseLong(userIdHeader.trim());
+                boolean isPrivileged = roleHeader != null && (
+                        roleHeader.equalsIgnoreCase("ADMIN") || roleHeader.equalsIgnoreCase("ROLE_ADMIN")
+                        || roleHeader.equalsIgnoreCase("COURIER") || roleHeader.equalsIgnoreCase("ROLE_COURIER"));
+                if (!isPrivileged && !authUserId.equals(shipment.getCustomerId())) {
+                    throw new ForbiddenException("Access denied: You cannot view another customer's shipment data.");
+                }
+            } catch (NumberFormatException ignored) {}
+        }
+        return ResponseEntity.ok(shipment);
     }
 
     @GetMapping("/customer/{customerId}")
-    public ResponseEntity<List<ShipmentResponse>> getCustomerShipments(@PathVariable Long customerId) {
+    public ResponseEntity<List<ShipmentResponse>> getCustomerShipments(
+            @PathVariable Long customerId,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdHeader,
+            @RequestHeader(value = "X-Role", required = false) String roleHeader
+    ) {
+        if (userIdHeader != null && !userIdHeader.trim().isEmpty()) {
+            try {
+                Long authUserId = Long.parseLong(userIdHeader.trim());
+                boolean isPrivileged = roleHeader != null && (
+                        roleHeader.equalsIgnoreCase("ADMIN") || roleHeader.equalsIgnoreCase("ROLE_ADMIN")
+                        || roleHeader.equalsIgnoreCase("COURIER") || roleHeader.equalsIgnoreCase("ROLE_COURIER"));
+                if (!isPrivileged && !authUserId.equals(customerId)) {
+                    throw new ForbiddenException("Access denied: You cannot view another customer's shipments.");
+                }
+            } catch (NumberFormatException ignored) {}
+        }
         return ResponseEntity.ok(shipmentService.getShipmentsByCustomerId(customerId));
     }
 

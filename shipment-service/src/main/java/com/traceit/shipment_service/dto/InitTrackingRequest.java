@@ -1,8 +1,15 @@
 package com.traceit.shipment_service.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 public class InitTrackingRequest {
+    @NotNull(message = "Shipment ID is required")
     private Long shipmentId;
+
+    @NotBlank(message = "Tracking number is required")
     private String trackingNumber;
+
     private Long customerId;
     private String initialLocation;
 

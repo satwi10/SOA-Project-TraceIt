@@ -6,6 +6,7 @@ import com.traceit.shipment_service.dto.BookingRequest;
 import com.traceit.shipment_service.dto.InitTrackingRequest;
 import com.traceit.shipment_service.dto.ShipmentResponse;
 import com.traceit.shipment_service.repository.ShipmentRepository;
+import com.traceit.shipment_service.exception.ResourceNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -65,7 +66,7 @@ public class ShipmentService {
 
     public ShipmentResponse getShipmentByTrackingNumber(String trackingNumber) {
         Shipment shipment = shipmentRepository.findByTrackingNumber(trackingNumber)
-                .orElseThrow(() -> new RuntimeException("Shipment not found with tracking number: " + trackingNumber));
+                .orElseThrow(() -> new ResourceNotFoundException("Shipment not found with tracking number: " + trackingNumber));
         return new ShipmentResponse(shipment);
     }
 
@@ -85,7 +86,7 @@ public class ShipmentService {
 
     public ShipmentResponse updateStatus(String trackingNumber, String newStatus) {
         Shipment shipment = shipmentRepository.findByTrackingNumber(trackingNumber)
-                .orElseThrow(() -> new RuntimeException("Shipment not found: " + trackingNumber));
+                .orElseThrow(() -> new ResourceNotFoundException("Shipment not found: " + trackingNumber));
         shipment.setStatus(newStatus);
         return new ShipmentResponse(shipmentRepository.save(shipment));
     }

@@ -1,9 +1,21 @@
 package com.traceit.shipment_service.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
 public class BookingRequest {
     private Long customerId;
+
+    @NotBlank(message = "Pickup address is required")
+    @Size(max = 255, message = "Pickup address cannot exceed 255 characters")
     private String pickupAddress;
+
+    @NotBlank(message = "Delivery address is required")
+    @Size(max = 255, message = "Delivery address cannot exceed 255 characters")
     private String deliveryAddress;
+
+    @NotBlank(message = "Package details are required")
+    @Size(max = 255, message = "Package details cannot exceed 255 characters")
     private String packageDetails;
 
     public BookingRequest() {}

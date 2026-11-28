@@ -5,6 +5,8 @@ import com.traceit.auth_service.dto.LoginRequest;
 import com.traceit.auth_service.dto.RegisterRequest;
 import com.traceit.auth_service.repository.UserRepository;
 import com.traceit.auth_service.security.JwtUtil;
+import com.traceit.auth_service.exception.ConflictException;
+import com.traceit.auth_service.exception.UnauthorizedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -25,10 +27,10 @@ public class AuthService {
 
     public User register(RegisterRequest request) {
         if (userRepository.findByUsername(request.getUsername()).isPresent()) {
-            throw new RuntimeException("Username already exists");
+            throw new ConflictException("Username already exists");
         }
         if (userRepository.findByEmail(request.getEmail()).isPresent()) {
-            throw new RuntimeException("Email already exists");
+            throw new ConflictException("Email already exists");
         }
 
         // Role mapping & security validation (Admin cannot be self-assigned)
@@ -63,6 +65,6 @@ public class AuthService {
                 return jwtUtil.generateToken(user);
             }
         }
-        throw new RuntimeException("Invalid credentials");
+        throw new UnauthorizedException("Invalid credentials");
     }
 }
