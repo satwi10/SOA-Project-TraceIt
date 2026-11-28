@@ -35,3 +35,11 @@ lerna-debug.log*
 # Log files
 *.log
 logs/
+
+# Terraform state, cache, and real variable files
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example

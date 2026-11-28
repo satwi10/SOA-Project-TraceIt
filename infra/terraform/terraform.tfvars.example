@@ -1,0 +1,8 @@
+aws_region       = "eu-north-1"
+project_name     = "TraceIt"
+environment      = "prod"
+instance_type    = "m7i-flex.large"
+ssh_allowed_cidr = "YOUR_PUBLIC_IP/32"
+public_key_path  = "~/.ssh/id_ed25519.pub"
+repo_url         = "https://github.com/satwi10/SOA-Project-TraceIt.git"
+repo_branch      = "main"

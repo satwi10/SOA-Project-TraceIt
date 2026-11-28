@@ -1,0 +1,102 @@
+#!/bin/bash
+set -euo pipefail
+
+LOG_FILE="/var/log/traceit-bootstrap.log"
+exec > >(tee -a "$LOG_FILE") 2>&1
+
+echo "=== [$(date -u)] Starting TraceIt Logistics EC2 Bootstrap ==="
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y ca-certificates curl gnupg git unzip jq
+
+# Install Docker Engine + Docker Compose v2 plugin from official Docker repo
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+chmod a+r /etc/apt/keyrings/docker.gpg
+
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+  tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+apt-get update -y
+apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+systemctl enable --now docker
+
+# Install AWS CLI v2
+if ! command -v aws >/dev/null 2>&1; then
+  curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "/tmp/awscliv2.zip"
+  unzip -q /tmp/awscliv2.zip -d /tmp
+  /tmp/aws/install
+  rm -rf /tmp/aws /tmp/awscliv2.zip
+fi
+
+# Clone repository into /opt/traceit
+rm -rf /opt/traceit
+git clone --branch "${repo_branch}" --depth 1 "${repo_url}" /opt/traceit
+
+if [ -f "/opt/traceit/traceit-logistics/docker-compose.prod.yml" ]; then
+  APP_DIR="/opt/traceit/traceit-logistics"
+elif [ -f "/opt/traceit/docker-compose.prod.yml" ]; then
+  APP_DIR="/opt/traceit"
+else
+  echo "ERROR: docker-compose.prod.yml not found in cloned repository!"
+  exit 1
+fi
+
+# Fetch public IP via IMDSv2 for CORS configuration
+IMDS_TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
+PUBLIC_IP=$(curl -s -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/public-ipv4 || true)
+
+# Read SecureString secrets from SSM Parameter Store without logging secret values
+set +x
+DB_PASSWORD=$(aws ssm get-parameter --region "${aws_region}" --name "${ssm_prefix}/DB_PASSWORD" --with-decryption --query "Parameter.Value" --output text)
+JWT_SECRET=$(aws ssm get-parameter --region "${aws_region}" --name "${ssm_prefix}/JWT_SECRET" --with-decryption --query "Parameter.Value" --output text)
+GATEWAY_INTERNAL_SECRET=$(aws ssm get-parameter --region "${aws_region}" --name "${ssm_prefix}/GATEWAY_INTERNAL_SECRET" --with-decryption --query "Parameter.Value" --output text)
+ADMIN_PASSWORD=$(aws ssm get-parameter --region "${aws_region}" --name "${ssm_prefix}/ADMIN_PASSWORD" --with-decryption --query "Parameter.Value" --output text)
+
+ENV_FILE="/opt/traceit/.env"
+umask 077
+cat > "$ENV_FILE" <<EOF
+DB_PASSWORD=$DB_PASSWORD
+JWT_SECRET=$JWT_SECRET
+GATEWAY_INTERNAL_SECRET=$GATEWAY_INTERNAL_SECRET
+ADMIN_PASSWORD=$ADMIN_PASSWORD
+CORS_ALLOWED_ORIGINS=http://$PUBLIC_IP,http://localhost
+EOF
+chmod 600 "$ENV_FILE"
+
+if [ "$APP_DIR" != "/opt/traceit" ]; then
+  ln -sf "$ENV_FILE" "$APP_DIR/.env"
+fi
+
+unset DB_PASSWORD JWT_SECRET GATEWAY_INTERNAL_SECRET ADMIN_PASSWORD
+
+echo "=== [$(date -u)] Building and starting TraceIt production stack in $APP_DIR ==="
+cd "$APP_DIR"
+docker compose -f docker-compose.prod.yml up -d --build
+
+# Create systemd unit so stack auto-starts after reboot
+cat > /etc/systemd/system/traceit.service <<EOF
+[Unit]
+Description=TraceIt Logistics Docker Compose Stack
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=$APP_DIR
+ExecStart=/usr/bin/docker compose -f docker-compose.prod.yml up -d
+ExecStop=/usr/bin/docker compose -f docker-compose.prod.yml down
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable traceit.service
+
+echo "=== [$(date -u)] TraceIt Logistics bootstrap complete ==="

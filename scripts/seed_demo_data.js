@@ -6,7 +6,7 @@
  * - Provisions realistic accounts, shipments, tracking telemetry, and notifications
  */
 
-const BASE_URL = process.env.GATEWAY_URL || 'http://localhost:8080';
+const BASE_URL = process.env.BASE_URL || process.env.GATEWAY_URL || 'http://localhost:8080';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

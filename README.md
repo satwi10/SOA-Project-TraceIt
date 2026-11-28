@@ -37,6 +37,7 @@ For detailed architectural specifications and design diagrams:
 - 📖 [Architecture & Requirements Specification](docs/REQUIREMENTS.md)
 - 📊 [Mermaid Architecture & Sequence Diagrams](docs/DIAGRAMS.md)
 - ⚙️ [Developer Execution & Run Guide](docs/RUN_GUIDE.md)
+- ☁️ [AWS Cloud Deployment Guide (Docker + Terraform)](docs/DEPLOYMENT.md)
 
 ---
 
@@ -117,4 +118,23 @@ $login = Invoke-RestMethod -Uri http://localhost:8080/api/auth/login -Method Pos
     "Request $_ -> X-Served-By: $($res.Headers['X-Served-By'])"
 }
 ```
+
+---
+
+## ☁️ AWS Cloud Deployment (Docker + Terraform)
+
+A production single-EC2 deployment (`Ubuntu 24.04 LTS`, `m7i-flex.large`, Elastic IP, SSM `SecureString` secrets, Nginx reverse proxy on port `80`) is defined in [infra/terraform](infra/terraform/README.md).
+
+```bash
+cd infra/terraform
+cp terraform.tfvars.example terraform.tfvars
+# Set ssh_allowed_cidr = "<YOUR_PUBLIC_IP>/32"
+
+terraform init
+terraform validate
+terraform plan -out=tfplan
+terraform apply tfplan
+```
+
+See the full [AWS Cloud Deployment Guide](docs/DEPLOYMENT.md) for architecture diagrams, verification scripts (`BASE_URL` support), log inspection, and teardown instructions.
 

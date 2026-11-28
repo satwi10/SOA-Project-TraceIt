@@ -1,73 +1,27 @@
 const http = require('http');
+const https = require('https');
 
-function post(url, data, token = null) {
+const BASE_URL = (process.env.BASE_URL || 'http://localhost:8080').replace(/\/$/, '');
+
+function request(method, url, data = null, token = null) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
-    const postData = JSON.stringify(data);
-    const headers = {
-      'Content-Type': 'application/json',
-      'Content-Length': Buffer.byteLength(postData)
-    };
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-    const req = http.request({
-      hostname: u.hostname,
-      port: u.port,
-      path: u.pathname,
-      method: 'POST',
-      headers
-    }, (res) => {
-      let body = '';
-      res.on('data', chunk => body += chunk);
-      res.on('end', () => resolve({ status: res.statusCode, data: body }));
-    });
-    req.on('error', reject);
-    req.write(postData);
-    req.end();
-  });
-}
-
-function patch(url, data, token = null) {
-  return new Promise((resolve, reject) => {
-    const u = new URL(url);
-    const postData = JSON.stringify(data);
-    const headers = {
-      'Content-Type': 'application/json',
-      'Content-Length': Buffer.byteLength(postData)
-    };
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-    const req = http.request({
-      hostname: u.hostname,
-      port: u.port,
-      path: u.pathname,
-      method: 'PATCH',
-      headers
-    }, (res) => {
-      let body = '';
-      res.on('data', chunk => body += chunk);
-      res.on('end', () => resolve({ status: res.statusCode, data: body }));
-    });
-    req.on('error', reject);
-    req.write(postData);
-    req.end();
-  });
-}
-
-function get(url, token = null) {
-  return new Promise((resolve, reject) => {
-    const u = new URL(url);
+    const client = u.protocol === 'https:' ? https : http;
     const headers = {};
+    let postData = null;
+    if (data !== null) {
+      postData = JSON.stringify(data);
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = Buffer.byteLength(postData);
+    }
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
-    const req = http.request({
+    const req = client.request({
       hostname: u.hostname,
-      port: u.port,
-      path: u.pathname,
-      method: 'GET',
+      port: u.port || (u.protocol === 'https:' ? 443 : 80),
+      path: u.pathname + u.search,
+      method,
       headers
     }, (res) => {
       let body = '';
@@ -75,9 +29,16 @@ function get(url, token = null) {
       res.on('end', () => resolve({ status: res.statusCode, data: body }));
     });
     req.on('error', reject);
+    if (postData !== null) {
+      req.write(postData);
+    }
     req.end();
   });
 }
+
+const post = (url, data, token = null) => request('POST', url, data, token);
+const patch = (url, data, token = null) => request('PATCH', url, data, token);
+const get = (url, token = null) => request('GET', url, null, token);
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -88,10 +49,10 @@ async function run() {
     email: `e2e_${Date.now()}@swift.com`,
     password: 'Password123!'
   };
-  const regRes = await post('http://localhost:8080/api/auth/register', userPayload);
+  const regRes = await post(`${BASE_URL}/api/auth/register`, userPayload);
   console.log('Register response:', regRes.status, regRes.data);
 
-  const loginRes = await post('http://localhost:8080/api/auth/login', {
+  const loginRes = await post(`${BASE_URL}/api/auth/login`, {
     username: userPayload.username,
     password: userPayload.password
   });
@@ -104,7 +65,8 @@ async function run() {
   console.log('\n================ 2. BOOK SHIPMENT ================');
   // Verify direct call protection: direct call to downstream port rejects with 403 or port closed
   try {
-    const directRejectRes = await post('http://localhost:8082/api/shipments', {
+    const directUrl = new URL(BASE_URL);
+    const directRejectRes = await post(`${directUrl.protocol}//${directUrl.hostname}:8082/api/shipments`, {
       pickupAddress: 'Seattle Hub A1',
       deliveryAddress: 'San Francisco Bay Terminal B',
       packageDetails: 'Critical Medical Instruments'
@@ -115,7 +77,7 @@ async function run() {
   }
 
   // Authenticated call via Gateway (which automatically injects X-User-Id)
-  const bookRes = await post('http://localhost:8080/api/shipments', {
+  const bookRes = await post(`${BASE_URL}/api/shipments`, {
     pickupAddress: 'Seattle Hub A1',
     deliveryAddress: 'San Francisco Bay Terminal B',
     packageDetails: 'Critical Medical Instruments'
@@ -127,7 +89,7 @@ async function run() {
 
   console.log('\n================ 3. COURIER TELEMETRY DISPATCH ================');
   // Login courier
-  const courierLogin = await post('http://localhost:8080/api/auth/login', {
+  const courierLogin = await post(`${BASE_URL}/api/auth/login`, {
     username: 'ravi_courier',
     password: 'RaviDemo@2026'
   });
@@ -135,7 +97,7 @@ async function run() {
   console.log('Courier authenticated successfully.');
 
   // Step 3a: IN_TRANSIT
-  const transitRes = await patch(`http://localhost:8080/api/tracking/${trackingNumber}/update`, {
+  const transitRes = await patch(`${BASE_URL}/api/tracking/${trackingNumber}/update`, {
     latitude: 13.0827,
     longitude: 80.2707,
     status: 'IN_TRANSIT',
@@ -144,7 +106,7 @@ async function run() {
   console.log('Courier Update -> IN_TRANSIT Status:', transitRes.status);
 
   // Step 3b: OUT_FOR_DELIVERY
-  const outRes = await patch(`http://localhost:8080/api/tracking/${trackingNumber}/update`, {
+  const outRes = await patch(`${BASE_URL}/api/tracking/${trackingNumber}/update`, {
     latitude: 13.0850,
     longitude: 80.2750,
     status: 'OUT_FOR_DELIVERY',
@@ -153,7 +115,7 @@ async function run() {
   console.log('Courier Update -> OUT_FOR_DELIVERY Status:', outRes.status);
 
   // Step 3c: DELIVERED
-  const deliverRes = await patch(`http://localhost:8080/api/tracking/${trackingNumber}/update`, {
+  const deliverRes = await patch(`${BASE_URL}/api/tracking/${trackingNumber}/update`, {
     latitude: 13.0890,
     longitude: 80.2800,
     status: 'DELIVERED',
@@ -162,7 +124,7 @@ async function run() {
   console.log('Courier Update -> DELIVERED Status:', deliverRes.status);
 
   // Step 3d: 409 Conflict Guard check
-  const conflictRes = await patch(`http://localhost:8080/api/tracking/${trackingNumber}/update`, {
+  const conflictRes = await patch(`${BASE_URL}/api/tracking/${trackingNumber}/update`, {
     latitude: 13.0900,
     longitude: 80.2810,
     status: 'IN_TRANSIT',
@@ -172,12 +134,12 @@ async function run() {
 
   console.log('\n================ 4. CUSTOMER AUDIT & NOTIFICATIONS ================');
   // Verify final tracking status
-  const finalTrackRes = await get(`http://localhost:8080/api/tracking/${trackingNumber}`, token);
+  const finalTrackRes = await get(`${BASE_URL}/api/tracking/${trackingNumber}`, token);
   const finalTracking = JSON.parse(finalTrackRes.data);
   console.log(`Final Tracking: Status=${finalTracking.currentStatus} | Checkpoint=${finalTracking.currentCheckpoint} | History Events=${finalTracking.history?.length}`);
 
   // Test /api/notifications/my-notifications via Gateway
-  const notifRes = await get('http://localhost:8080/api/notifications/my-notifications', token);
+  const notifRes = await get(`${BASE_URL}/api/notifications/my-notifications`, token);
   const notifs = JSON.parse(notifRes.data);
   console.log(`Retrieved ${notifs.length} notifications for Authenticated User via /my-notifications:`);
   notifs.forEach(n => {
